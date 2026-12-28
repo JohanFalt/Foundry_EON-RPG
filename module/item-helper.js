@@ -7,8 +7,7 @@ import {
     loadFolkslag5Doc,
     normalizeEgenskapRefKey,
     partitionFolkslagEgenskaper,
-    FOLKSLAGSEGENSKAPER5_PACK,
-    SPRAK5_PACK
+    FOLKSLAGSEGENSKAPER5_PACK
 } from "./apps/folkslag-wizard-helper.js";
 
 const ITEM_FLAG_SCOPE = "eon-rpg";
@@ -576,7 +575,8 @@ export default class ItemHelper {
     }
 
     /**
-     * Byter ut CCW-folkslags-items på actorn mot aktuellt Folkslag5-utkast (obligatoriska + valfria + startspråk).
+     * Byter ut CCW-folkslags-items på actorn mot aktuellt Folkslag5-utkast (obligatoriska + valfria egenskaper).
+     * Startspråk skapas inte här utan vid Slutför. Äldre inbäddade startspråk (CCW-flaggade) rensas bort.
      * @param {Actor} actor
      * @param {object} mergedDraft
      */
@@ -652,60 +652,8 @@ export default class ItemHelper {
                 }
             }
 
-            const sprakKallaDoc =
-                mergedDraft.harKulturfolkslag && kulturFolkslagId ? kulturDoc : primarDoc;
-            const sprakList = sprakKallaDoc?.system?.sprak;
-            if (!sprakList?.length) return;
-
-            const sprakPack = game.packs.get(SPRAK5_PACK);
-            if (!sprakPack) {
-                console.warn(`[eon-rpg] syncCcwFolkslagItemsFromDraft: saknar pack ${SPRAK5_PACK}`);
-                return;
-            }
-            /** @type {Item[]} */
-            let sprakDocs = [];
-            try {
-                sprakDocs = await sprakPack.getDocuments({ type: "Språk" });
-            } catch (err) {
-                console.warn(err);
-                return;
-            }
-            /** @type {object[]} */
-            const sprakCreates = [];
-            const sprakSkapadeNycklar = new Set();
-            for (const sprakRad of sprakList) {
-                const sprakUuid = (sprakRad.uuid ?? "").toString().trim();
-                if (!sprakUuid || sprakSkapadeNycklar.has(sprakUuid)) continue;
-                let kallaSprak = sprakDocs.find((candidate) => candidate.uuid === sprakUuid);
-                if (kallaSprak === undefined) {
-                    kallaSprak = game.items.find((candidate) => candidate.uuid === sprakUuid);
-                }
-                if (kallaSprak === undefined) continue;
-                sprakSkapadeNycklar.add(sprakUuid);
-                sprakCreates.push({
-                    name: kallaSprak.name,
-                    type: "Språk",
-                    flags: {
-                        [ITEM_FLAG_SCOPE]: {
-                            [CCW_FOLKSLAG_MANAGED_FLAG]: true,
-                            [CCW_EGENSKAP_SOURCE_UUID_FLAG]: sprakUuid
-                        }
-                    },
-                    system: {
-                        installningar: {
-                            skapad: true,
-                            eon: actor.system.installningar.eon,
-                            version: kallaSprak.system.installningar.version,
-                            kantabort: true
-                        },
-                        talsprak: (kallaSprak.system.talsprak ?? "").toString(),
-                        skriftsprak: (kallaSprak.system.skriftsprak ?? "").toString()
-                    }
-                });
-            }
-            if (sprakCreates.length) {
-                await actor.createEmbeddedDocuments("Item", sprakCreates);
-            }
+            /* Folkslagets startspråk bäddas inte in här. De skapas först vid Slutför
+               (ccw-wizard-finish.js), precis som språk och färdigheter som läggs till i guiden. */
         } finally {
             this.#ccwFolkslagSyncActorIds.delete(syncActorId);
         }

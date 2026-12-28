@@ -1136,7 +1136,12 @@ export default class EonItemSheet extends foundry.appv1.sheets.ItemSheet {
 				}
 
 				itemData.system[fields[0]] = !value;
-			}			
+
+				// Förmågor kan inte ha Talang (Rollpersonen kap. 8–9), så en osynlig talang rensas.
+				if ((fields[0] === "formaga") && itemData.system.formaga && itemData.system.installningar) {
+					itemData.system.installningar.talang = false;
+				}
+			}
 			else if (fields.length == 2) {
 				itemData.system[fields[0]][fields[1]] = !itemData.system[fields[0]][fields[1]];
 			}

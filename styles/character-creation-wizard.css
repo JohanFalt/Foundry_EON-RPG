@@ -761,9 +761,9 @@
   font-size: 12px;
 }
 
-/* Första kolumnen roll (primär/sekundär) + åtgärdskolumn */
+/* Första kolumnen roll (primär/sekundär) + fyra markeringar + åtgärdskolumn */
 .eon-ccw-datagrid--karaktarsdrag-rad .eon-ccw-datagrid__row {
-  grid-template-columns: minmax(0, 7.5rem) minmax(0, 16%) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 6.5rem) minmax(0, 16%) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) repeat(4, 3.75rem) 1.75rem;
   align-items: center;
   column-gap: 6px;
 }
@@ -771,6 +771,14 @@
 .eon-ccw-datagrid--karaktarsdrag-rad .eon-ccw-datagrid__cell--kd-roll {
   font-size: 11px;
   line-height: 1.25;
+}
+
+.eon-ccw-datagrid--karaktarsdrag-rad .eon-ccw-datagrid__cell--kd-markering {
+  justify-self: center;
+  padding-inline: 0;
+  text-align: center;
+  font-size: 11px;
+  white-space: nowrap;
 }
 
 .eon-ccw-datagrid--karaktarsdrag-rad .eon-ccw-datagrid__cell--kd-actions {
@@ -792,7 +800,7 @@
 .eon-ccw-datagrid--enhet .eon-ccw-datagrid__cell input,
 .eon-ccw-datagrid--kontakt-rad .eon-ccw-datagrid__cell input,
 .eon-ccw-datagrid--sprak .eon-ccw-datagrid__cell input,
-.eon-ccw-datagrid--kd .eon-ccw-datagrid__cell input,
+.eon-ccw-datagrid--kd .eon-ccw-datagrid__cell input:not([type="checkbox"]),
 .eon-ccw-datagrid--mystik .eon-ccw-datagrid__cell input {
   width: 100%;
   min-width: 0;
@@ -1092,4 +1100,154 @@
   display: flex;
   align-items: flex-start;
   gap: 8px;
+}
+
+/* ── Flik 9: Visdom och kunskapsfärdigheter (Eon 5) ── */
+.eon-ccw-visdom-segment {
+  margin: 4px 0 14px;
+  padding: 6px 10px 8px;
+  border: 1px solid #e5dfd5;
+  border-radius: 4px;
+  background: var(--eon-ccw-bg);
+}
+
+.eon-ccw-visdom-segment .eon-ccw-subsection-title {
+  margin-top: 4px;
+}
+
+.eon-ccw-datagrid--visdom {
+  max-width: 34rem;
+  font-size: 12px;
+}
+
+.eon-ccw-datagrid--visdom .eon-ccw-datagrid__row {
+  grid-template-columns: minmax(10rem, 1fr) 5.5rem 7rem 1.75rem;
+  column-gap: 6px;
+  min-height: 26px;
+}
+
+.eon-ccw-datagrid--visdom .eon-ccw-datagrid__row--head .eon-ccw-datagrid__cell {
+  font-weight: 600;
+  color: var(--eon-ccw-label);
+}
+
+.eon-ccw-datagrid--visdom .eon-ccw-visdom-num {
+  text-align: center;
+  justify-self: center;
+}
+
+.eon-ccw-visdom-status--ok {
+  color: #3b7a2a;
+}
+
+.eon-ccw-visdom-status--under {
+  color: #b07a12;
+}
+
+.eon-ccw-visdom-status--over {
+  color: #a12a1e;
+}
+
+.eon-ccw-visdom-msg {
+  margin: 4px 0;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.eon-ccw-visdom-msg--fel {
+  color: #a12a1e;
+}
+
+.eon-ccw-visdom-msg--varning {
+  color: #8a5f0c;
+}
+
+/* Kunskap med Visdom-kolumner: Grundvärde 1 (Visdom) efter Grundvärde, Inkompetent (Visdom) efter Inkompetent. */
+.eon-ccw-datagrid--fardighet-fordelning.eon-ccw-datagrid--fardighet-med-installningar.eon-ccw-datagrid--fardighet-visdom-gv1 {
+  grid-template-columns:
+    minmax(9.5rem, 14rem)
+    minmax(2.75rem, 3.25rem)
+    minmax(5rem, 7rem)
+    minmax(5.25rem, auto)
+    minmax(3.5rem, 5.25rem)
+    minmax(6rem, 7.5rem)
+    minmax(6rem, 7.5rem)
+    minmax(6rem, 7.5rem)
+    auto;
+}
+
+.eon-ccw-datagrid--fardighet-fordelning.eon-ccw-datagrid--fardighet-med-installningar.eon-ccw-datagrid--fardighet-visdom-ink {
+  grid-template-columns:
+    minmax(9.5rem, 14rem)
+    minmax(2.75rem, 3.25rem)
+    minmax(5.25rem, auto)
+    minmax(3.5rem, 5.25rem)
+    minmax(6rem, 7.5rem)
+    minmax(6rem, 7.5rem)
+    minmax(5rem, 7rem)
+    minmax(6rem, 7.5rem)
+    auto;
+}
+
+.eon-ccw-datagrid--fardighet-fordelning.eon-ccw-datagrid--fardighet-med-installningar.eon-ccw-datagrid--fardighet-visdom-ink.eon-ccw-datagrid--fardighet-visdom-gv1 {
+  grid-template-columns:
+    minmax(9.5rem, 14rem)
+    minmax(2.75rem, 3.25rem)
+    minmax(5rem, 7rem)
+    minmax(5.25rem, auto)
+    minmax(3.5rem, 5.25rem)
+    minmax(6rem, 7.5rem)
+    minmax(6rem, 7.5rem)
+    minmax(5rem, 7rem)
+    minmax(6rem, 7.5rem)
+    auto;
+}
+
+.eon-ccw-visdom-cell--varning {
+  box-shadow: inset 0 0 0 2px #d9a441;
+  border-radius: 3px;
+}
+
+.eon-ccw-visdom-cell--fel {
+  box-shadow: inset 0 0 0 2px #a12a1e;
+  border-radius: 3px;
+}
+
+.eon-ccw-fardighet-namn-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.eon-ccw-fardighet-namn-wrap > select,
+.eon-ccw-fardighet-namn-wrap > input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.eon-ccw-fardighet-badge {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+}
+
+.eon-ccw-fardighet-badge--inkompetent {
+  color: #a12a1e;
+}
+
+.eon-ccw-fardighet-badge--varning {
+  color: #b07a12;
+}
+
+.eon-ccw-datagrid--fardighet-fordelning .eon-ccw-datagrid__row--head .eon-ccw-datagrid__cell--col-fardighet-inst.eon-ccw-visdom-hdr {
+  white-space: normal;
+  cursor: help;
+}
+
+.eon-ccw-datagrid--fardighet-fordelning input.eon-ccw-grundvarde-last {
+  opacity: 0.75;
+  cursor: not-allowed;
 }

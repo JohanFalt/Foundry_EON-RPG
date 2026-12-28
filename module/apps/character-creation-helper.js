@@ -13,7 +13,6 @@ export * from "./ccw/ccw-fardighet-rules.js";
 export * from "./ccw/ccw-wizard-draft-defaults.js";
 export * from "./ccw/ccw-wizard-draft-merge.js";
 export * from "./ccw/ccw-wizard-draft-collect.js";
-export * from "./ccw/ccw-sprak-embed.js";
 export * from "./ccw/ccw-wizard-sync-names.js";
 export * from "./ccw/ccw-wizard-fields-pairing.js";
 export * from "./ccw/ccw-wizard-finish.js";

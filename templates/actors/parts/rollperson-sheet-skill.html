@@ -55,6 +55,7 @@
     <div class="floating-label-group">
         <input class="attribute-value editable skill-value" name="system.fardigheter.ovriga.erf" type="text" value="{{getActorSkillGroupExp actor.system.fardigheter 'ovriga'}}" data-dtype="Number" />
         <span class="erfarenhet-box floating-label">{{localize "eon.sheets.actor.erfarenhet"}}</span>
+        {{#if kostnadNyKunskap}}<span class="floating-label kostnad-ny-kunskap-label" title="{{localize 'eon.sheets.actor.kostnadNyKunskapHint'}}">{{localize "eon.sheets.actor.kostnadNyKunskap" erf=kostnadNyKunskap}}</span>{{/if}}
     </div>
 
     <div class="skill-area" style="{{getSkillAreaHeight actor.system.listdata.fardigheter}}">

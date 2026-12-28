@@ -59,34 +59,36 @@
 					<div class="information-area information-box">{{localize "eon.sheets.info.fardighetVardeKlick"}}</div>
 
 					{{#if isPC}}
-						{{#unless (eq item.system.grupp "ovriga")}}
-							{{#unless (isEon5Item item)}}
-								<div class="item-row">
-									<div class="headline-checkbox">{{localize "eon.sheets.actor.lattlard"}}</div>
-									<div><input class="svarighet pointer" type="checkbox" data-value="L" {{isChecked item.system.installningar.lattlard}} data-dtype="String" /></div>
-								</div>
-					
-								<div class="item-row">
-									<div class="headline-checkbox">{{localize "eon.sheets.actor.svarlard"}}</div>
-									<div><input class="svarighet pointer" type="checkbox" data-value="S" {{isChecked item.system.installningar.svarlard}} data-dtype="String" /></div>
-								</div> 
-							{{else}}
+						{{#if (isEon5Item item)}}
+							{{#unless item.system.formaga}}
 								<div class="item-row">
 									<div class="headline-checkbox">{{localize "eon.sheets.actor.talang"}}</div>
 									<div><input class="svarighet pointer" type="checkbox" data-value="T" {{isChecked item.system.installningar.talang}} data-dtype="String" /></div>
 								</div>
-					
+							{{/unless}}
+
+							<div class="item-row">
+								<div class="headline-checkbox">{{localize "eon.sheets.actor.inkompetent"}}</div>
+								<div><input class="svarighet pointer" type="checkbox" data-value="I" {{isChecked item.system.installningar.inkompetent}} data-dtype="String" /></div>
+							</div>
+
+							<div class="item-row">
+								<div class="headline-checkbox">{{localize "eon.sheets.actor.blockering"}}</div>
+								<div><input class="svarighet pointer" type="checkbox" data-value="B" {{isChecked item.system.installningar.blockering}} data-dtype="String" /></div>
+							</div>
+						{{else}}
+							{{#unless (eq item.system.grupp "ovriga")}}
 								<div class="item-row">
-									<div class="headline-checkbox">{{localize "eon.sheets.actor.inkompetent"}}</div>
-									<div><input class="svarighet pointer" type="checkbox" data-value="I" {{isChecked item.system.installningar.inkompetent}} data-dtype="String" /></div>
+									<div class="headline-checkbox">{{localize "eon.sheets.actor.lattlard"}}</div>
+									<div><input class="svarighet pointer" type="checkbox" data-value="L" {{isChecked item.system.installningar.lattlard}} data-dtype="String" /></div>
 								</div>
 
 								<div class="item-row">
-									<div class="headline-checkbox">{{localize "eon.sheets.actor.blockering"}}</div>
-									<div><input class="svarighet pointer" type="checkbox" data-value="B" {{isChecked item.system.installningar.blockering}} data-dtype="String" /></div>
+									<div class="headline-checkbox">{{localize "eon.sheets.actor.svarlard"}}</div>
+									<div><input class="svarighet pointer" type="checkbox" data-value="S" {{isChecked item.system.installningar.svarlard}} data-dtype="String" /></div>
 								</div>
 							{{/unless}}
-						{{/unless}}
+						{{/if}}
 					{{/if}}
 
 					{{#if (eq item.system.grupp "mystik")}}

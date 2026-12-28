@@ -41,23 +41,22 @@ export function getWizardOvrigFardighetTypeFlags(wizardKey) {
 }
 
 /**
- * Skapar ett nytt embedded Färdighet (ovriga + typ) för karaktärsskapande-wizarden.
- * @param {Actor} actor
+ * Item-data för en ny övrig färdighet (ovriga + typ). Skapas på rollpersonen först vid Slutför.
  * @param {string} wizardKey {@link WIZARD_OVRIGA_ENHET_KEYS}
- * @returns {Promise<string|null>} item id
+ * @param {string} [name] Tomt → "Ny färdighet"
+ * @returns {object|null}
  */
-export async function createWizardOvrigFardighetItem(actor, wizardKey) {
+export function buildWizardOvrigFardighetItemData(wizardKey, name = "") {
     const flags = getWizardOvrigFardighetTypeFlags(wizardKey);
-    if (!flags || !actor?.createEmbeddedDocuments) return null;
-    const version = game.system.version;
-    const itemData = {
-        name: game.i18n.localize("eon.items.nyFardighet"),
+    if (!flags) return null;
+    return {
+        name: (name ?? "").toString().trim() || game.i18n.localize("eon.items.nyFardighet"),
         type: "Färdighet",
         system: {
             installningar: {
                 skapad: true,
                 eon: "eon5",
-                version,
+                version: game.system.version,
                 kantabort: true,
                 talang: false,
                 inkompetent: false,
@@ -75,26 +74,22 @@ export async function createWizardOvrigFardighetItem(actor, wizardKey) {
             }
         }
     };
-    const docs = await actor.createEmbeddedDocuments("Item", [itemData]);
-    return (docs[0]?.id ?? docs[0]?._id ?? null)?.toString?.() ?? null;
 }
 
 /**
- * Skapar ett nytt embedded Färdighet med `system.grupp === "mystik"` (karaktärsskapande-wizarden).
- * @param {Actor} actor
- * @returns {Promise<string|null>} item id
+ * Item-data för en ny mystikfärdighet (`system.grupp === "mystik"`). Skapas på rollpersonen först vid Slutför.
+ * @param {string} [name] Tomt → "Ny färdighet"
+ * @returns {object}
  */
-export async function createWizardMystikFardighetItem(actor) {
-    if (!actor?.createEmbeddedDocuments) return null;
-    const version = game.system.version;
-    const itemData = {
-        name: game.i18n.localize("eon.items.nyFardighet"),
+export function buildWizardMystikFardighetItemData(name = "") {
+    return {
+        name: (name ?? "").toString().trim() || game.i18n.localize("eon.items.nyFardighet"),
         type: "Färdighet",
         system: {
             installningar: {
                 skapad: true,
                 eon: "eon5",
-                version,
+                version: game.system.version,
                 kantabort: true,
                 talang: false,
                 inkompetent: false,
@@ -113,8 +108,56 @@ export async function createWizardMystikFardighetItem(actor) {
             }
         }
     };
+}
+
+/**
+ * Skapar ett nytt embedded Färdighet (ovriga + typ) direkt på rollpersonen.
+ * Används inte längre av wizarden (den skapar vid Slutför), men behålls för bakåtkompatibilitet.
+ * @param {Actor} actor
+ * @param {string} wizardKey {@link WIZARD_OVRIGA_ENHET_KEYS}
+ * @returns {Promise<string|null>} item id
+ */
+export async function createWizardOvrigFardighetItem(actor, wizardKey) {
+    const itemData = buildWizardOvrigFardighetItemData(wizardKey);
+    if (!itemData || !actor?.createEmbeddedDocuments) return null;
     const docs = await actor.createEmbeddedDocuments("Item", [itemData]);
     return (docs[0]?.id ?? docs[0]?._id ?? null)?.toString?.() ?? null;
+}
+
+/**
+ * Skapar ett nytt embedded Färdighet med `system.grupp === "mystik"` direkt på rollpersonen.
+ * Används inte längre av wizarden (den skapar vid Slutför), men behålls för bakåtkompatibilitet.
+ * @param {Actor} actor
+ * @returns {Promise<string|null>} item id
+ */
+export async function createWizardMystikFardighetItem(actor) {
+    if (!actor?.createEmbeddedDocuments) return null;
+    const docs = await actor.createEmbeddedDocuments("Item", [buildWizardMystikFardighetItemData()]);
+    return (docs[0]?.id ?? docs[0]?._id ?? null)?.toString?.() ?? null;
+}
+
+/**
+ * Normaliserat namn för dubblettkontroll (översätter `eon.`-nycklar, trimmar, gemener).
+ * @param {unknown} name
+ * @returns {string}
+ */
+export function normaliseraItemNamnForJamforelse(name) {
+    let text = (name ?? "").toString().trim();
+    if (text.startsWith("eon.")) text = game.i18n.localize(text);
+    return text.replace(/\s+/g, " ").trim().toLocaleLowerCase("sv");
+}
+
+/**
+ * Hittar ett embedded item av given typ med samma namn (normaliserat).
+ * @param {Actor} actor
+ * @param {string} name
+ * @param {(item: Item) => boolean} [filter] Extra villkor, t.ex. samma färdighetsgrupp
+ * @returns {Item|null}
+ */
+export function hittaEmbeddedItemPaNamn(actor, name, filter = () => true) {
+    const target = normaliseraItemNamnForJamforelse(name);
+    if (!target || !actor?.items) return null;
+    return actor.items.find((item) => filter(item) && normaliseraItemNamnForJamforelse(item.name) === target) ?? null;
 }
 
 export function emptyFardighetFordelningRow() {
@@ -125,7 +168,11 @@ export function emptyFardighetFordelningRow() {
         poang: "0",
         talang: false,
         inkompetent: false,
-        blockering: false
+        blockering: false,
+        /** Endast gruppen kunskap: Inkompetens vald via Visdom (skild från manuell Inkompetens). */
+        visdomInkompetent: false,
+        /** Endast gruppen kunskap: grundvärde 1 valt via Visdom. */
+        visdomGv1: false
     };
 }
 
@@ -238,6 +285,50 @@ export function clampWizardFardighetGrundvardeForInkompetentStr(raw, inkompetent
 }
 
 /**
+ * Enheter klampade till 0…tak (t.ex. `poangCap` från {@link resolveWizardFardighetRadStatus}).
+ * @param {unknown} raw
+ * @param {number} cap
+ * @returns {number}
+ */
+export function clampWizardFardighetPoangToCap(raw, cap) {
+    let parsed = parseInt(String(raw ?? "").trim(), 10);
+    if (!Number.isFinite(parsed)) parsed = 0;
+    return Math.max(0, Math.min(Math.max(0, cap), parsed));
+}
+
+/**
+ * Effektiv status för en färdighetsrad (ej övriga typer eller språk) i karaktärsskapande-wizarden.
+ *
+ * - Inkompetens: manuell **eller** via Visdom. Flera källor ger samma effekt som en (ingen dubbel Inkompetens).
+ * - Talang + Inkompetens tar ut varandra (Rollpersonen kap. 9): båda blir false.
+ * - Grundvärde 1 via Visdom: effektivt grundvärde är minst 1. Det lagrade grundvärdet (bas) ändras inte.
+ *
+ * @param {{ talang?: boolean, inkompetent?: boolean, blockering?: boolean,
+ *   visdomInkompetent?: boolean, visdomGv1?: boolean, grundvardeRaw?: unknown }} rad
+ * @returns {{ talang: boolean, inkompetent: boolean, blockering: boolean, talangInkompetensKrock: boolean,
+ *   grundvardeBas: number, grundvardeEffektivt: number, poangCap: number, maxFardighetsvarde: number }}
+ */
+export function resolveWizardFardighetRadStatus(rad = {}) {
+    const harInkompetens = rad.inkompetent === true || rad.visdomInkompetent === true;
+    const talangInkompetensKrock = rad.talang === true && harInkompetens;
+    const inkompetent = harInkompetens && !talangInkompetensKrock;
+    const talang = rad.talang === true && !talangInkompetensKrock;
+    const blockering = rad.blockering === true;
+    const grundvardeBas = clampWizardFardighetGrundvardeForInkompetentValue(rad.grundvardeRaw, inkompetent);
+    const grundvardeEffektivt = rad.visdomGv1 === true ? Math.max(1, grundvardeBas) : grundvardeBas;
+    return {
+        talang,
+        inkompetent,
+        blockering,
+        talangInkompetensKrock,
+        grundvardeBas,
+        grundvardeEffektivt,
+        poangCap: getWizardFardighetPoangCapForRow(inkompetent, blockering, grundvardeEffektivt),
+        maxFardighetsvarde: inkompetent ? 1 : CCW_FARDIGHET_ENHETER_MAX
+    };
+}
+
+/**
  * @param {unknown} raw
  * @param {boolean} inkompetent
  * @param {boolean} blockering
@@ -318,8 +409,9 @@ export function fardighetsvardeToTvardeBonus(fardighetsvarde) {
  */
 export function wizardFardighetRowCombinedFardighetsvarde(grundvardeRaw, poangRaw, opts = {}) {
     if (opts.ovrigWizardTyp === true) {
-        const poang = clampWizardFardighetPoangValue(poangRaw, false);
-        return Math.min(CCW_FARDIGHET_ENHETER_MAX, poang);
+        const inkompetentOvrig = opts.inkompetent === true;
+        const poang = clampWizardFardighetPoangValueForRow(poangRaw, inkompetentOvrig, opts.blockering === true, 0);
+        return Math.min(inkompetentOvrig ? 1 : CCW_FARDIGHET_ENHETER_MAX, poang);
     }
     const sprak = opts.sprak === true;
     const inkompetent = opts.inkompetent === true;

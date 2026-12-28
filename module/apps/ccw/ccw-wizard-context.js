@@ -10,7 +10,14 @@ import {
     WIZARD_OVRIGA_ENHET_KEYS,
     CCW_WIZARD_CREATED_FARDIGHET_ROW
 } from "./ccw-constants-keys.js";
-import { formatWizardFardighetRowSlutligT6 } from "./ccw-fardighet-rules.js";
+import { formatWizardFardighetRowSlutligT6, resolveWizardFardighetRadStatus } from "./ccw-fardighet-rules.js";
+import {
+    VISDOM_FARDIGHET_GRUPP,
+    analyseraVisdomVal,
+    buildVisdomSegment,
+    raknaKunskapsfardigheter,
+    getKunskapRadVisdomFlaggor
+} from "./ccw-visdom-rules.js";
 import { getMergedWizardData } from "./ccw-wizard-draft-merge.js";
 import { ensureRollperson5StartingItems } from "./ccw-wizard-finish.js";
 import {
@@ -103,20 +110,55 @@ export async function buildCharacterCreationWizardContext(wizard, context, _opti
     }));
 
     const fardighetFordelning = wizardDraft.fardighetFordelning ?? {};
+    const visdomAnalys = analyseraVisdomVal(wizardDraft, {
+        antalKunskapsfardigheter: raknaKunskapsfardigheter(wizard.actor)
+    });
+    context.visdomSegment = buildVisdomSegment(wizardDraft, visdomAnalys);
+    const visaVisdomInk = context.visdomSegment.visaInkRad;
+    const visaVisdomGv1 = context.visdomSegment.visaGv1Rad;
     context.fardighetFordelningSections = ENHETER_FARDIGHET_GRUPP_KEYS.map((fardighetsGruppKey) => {
         const rows = Array.isArray(fardighetFordelning[fardighetsGruppKey]) ? [...fardighetFordelning[fardighetsGruppKey]] : [];
         const isOvrigWizardTyp = WIZARD_OVRIGA_ENHET_KEYS.includes(fardighetsGruppKey);
         const isMystikFardighetGrupp = fardighetsGruppKey === "mystik";
+        const isKunskapGrupp = fardighetsGruppKey === VISDOM_FARDIGHET_GRUPP;
         return {
             gruppKey: fardighetsGruppKey,
             label: game.i18n.localize(ENHET_LABEL_KEYS[fardighetsGruppKey] ?? fardighetsGruppKey),
             pool: wizardDraft.enheter[fardighetsGruppKey] ?? "0",
             isOvrigWizardTyp,
+            /* Förmågor kan inte ha Talang (Rollpersonen kap. 8–9). */
+            visaTalang: fardighetsGruppKey !== "fFormagor",
             isMystikFardighetGrupp,
+            isKunskapGrupp,
+            visaVisdomInk: isKunskapGrupp && visaVisdomInk,
+            visaVisdomGv1: isKunskapGrupp && visaVisdomGv1,
+            visdomInkAlla: isKunskapGrupp && visdomAnalys.inkAlla,
+            visdomGv1Alla: isKunskapGrupp && visdomAnalys.gv1Alla,
             rows: rows.map((row, index) => {
                 const itemIdStr = (row?.itemId ?? "").toString().trim();
                 const inkompetent = !!(row?.inkompetent === true || row?.inkompetent === "true");
                 const blockering = !!(row?.blockering === true || row?.blockering === "true");
+                const talang = !!(row?.talang === true || row?.talang === "true");
+                const visdomFlaggor = isKunskapGrupp
+                    ? getKunskapRadVisdomFlaggor(row, visdomAnalys.effekter)
+                    : { visdomInkompetent: false, visdomGv1: false };
+                const radStatus = resolveWizardFardighetRadStatus({
+                    talang,
+                    inkompetent,
+                    blockering,
+                    ...visdomFlaggor,
+                    grundvardeRaw: row?.grundvarde ?? "0"
+                });
+                const visdomInfo = (isKunskapGrupp && visdomAnalys.radInfo.get(index)) || {
+                    overInk: false,
+                    overGv1: false,
+                    gv1Valbar: true,
+                    gv1Ogiltig: false,
+                    overlapp: false
+                };
+                const inkompetensKallor = [];
+                if (inkompetent) inkompetensKallor.push(game.i18n.localize("eon.wizard.visdom.kallaManuell"));
+                if (visdomFlaggor.visdomInkompetent) inkompetensKallor.push(game.i18n.localize("eon.wizard.visdom.kallaVisdom"));
                 const itemIdsTakenByOtherRows = new Set();
                 for (let peerIndex = 0; peerIndex < rows.length; peerIndex += 1) {
                     if (peerIndex === index) continue;
@@ -125,30 +167,48 @@ export async function buildCharacterCreationWizardContext(wizard, context, _opti
                 }
                 const itemDoc = itemIdStr ? wizard.actor.items.get(itemIdStr) : null;
                 const itemLabelHtml = itemDoc ? fardighetItemDisplayName(itemDoc) : "—";
-                const rawName = (itemDoc?.name ?? "").toString();
-                const itemNamePlain = rawName.startsWith("eon.") ? game.i18n.localize(rawName) : rawName;
                 const isWizardCreatedFardighet = !!(row?.[CCW_WIZARD_CREATED_FARDIGHET_ROW]);
+                /* Wizard-skapad rad utan item: namnet finns i draften (itemet skapas vid Slutför). */
+                const rawName = (isWizardCreatedFardighet && !itemDoc ? row?.namn : itemDoc?.name) ?? "";
+                const rawNameStr = rawName.toString();
+                const itemNamePlain = rawNameStr.startsWith("eon.") ? game.i18n.localize(rawNameStr) : rawNameStr;
                 const showWizardMystikNamnInput = isMystikFardighetGrupp && isWizardCreatedFardighet;
                 return {
                     itemId: itemIdStr,
                     poang: row?.poang ?? "0",
                     grundvarde: row?.grundvarde ?? "0",
-                    talang: !!(row?.talang === true || row?.talang === "true"),
+                    talang,
                     inkompetent,
                     blockering,
+                    /* Effektiv status (Visdom + Talang/Inkompetens tar ut varandra) */
+                    effektivtInkompetent: radStatus.inkompetent,
+                    inkompetensKallaTitle: inkompetensKallor.join(", "),
+                    talangInkompetensKrock: radStatus.talangInkompetensKrock,
+                    grundvardeMaxAttr: radStatus.inkompetent ? 1 : 8,
+                    visdomInkompetent: row?.visdomInkompetent === true,
+                    visdomGv1: row?.visdomGv1 === true,
+                    visdomInkEffektiv: visdomFlaggor.visdomInkompetent,
+                    visdomGv1Effektiv: visdomFlaggor.visdomGv1,
+                    /* Eget val av Grundvärde 1 (Visdom) på grundvärde 0: fältet låses och visar 1. */
+                    grundvardeLast: isKunskapGrupp && visdomFlaggor.visdomGv1 && row?.visdomGv1 === true && visdomInfo.gv1Valbar,
+                    visdomOverInk: visdomInfo.overInk,
+                    visdomOverGv1: visdomInfo.overGv1,
+                    visdomGv1Valbar: visdomInfo.gv1Valbar,
+                    visdomGv1Ogiltig: visdomInfo.gv1Ogiltig,
+                    visdomOverlapp: visdomInfo.overlapp,
                     index,
                     itemLabelHtml,
                     itemNamePlain,
                     isWizardCreatedFardighet,
                     showWizardMystikNamnInput,
                     slutligT6Display: formatWizardFardighetRowSlutligT6(
-                        isOvrigWizardTyp ? "0" : row?.grundvarde ?? "0",
+                        isOvrigWizardTyp ? "0" : String(radStatus.grundvardeEffektivt),
                         row?.poang ?? "0",
                         {
                             ovrigWizardTyp: isOvrigWizardTyp,
                             sprak: false,
-                            inkompetent: isOvrigWizardTyp ? false : inkompetent,
-                            blockering: isOvrigWizardTyp ? false : blockering
+                            inkompetent: radStatus.inkompetent,
+                            blockering
                         }
                     ),
                     itemOptionsHtml:

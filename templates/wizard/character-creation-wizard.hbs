@@ -401,6 +401,74 @@
       <div class="eon-ccw-panel">
         <div class="eon-ccw-section">
           <div class="eon-ccw-section-title"><span class="eon-ccw-step-num">9</span>{{localize "eon.wizard.fardigheterRubrik"}}</div>
+          {{#with visdomSegment}}
+          <div class="eon-ccw-visdom-segment">
+            <div class="eon-ccw-subsection-title">{{localize "eon.wizard.visdom.rubrik"}}{{#if giltig}}: {{visdom}}{{/if}}</div>
+            {{#if giltig}}
+            {{#if ingaEffekter}}
+            <p class="eon-ccw-hint">{{localize "eon.wizard.visdom.ingaEffekter"}}</p>
+            {{else}}
+            <div class="eon-ccw-datagrid eon-ccw-datagrid--visdom">
+              <div class="eon-ccw-datagrid__row eon-ccw-datagrid__row--head">
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr">{{localize "eon.wizard.visdom.kolumnEffekt"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-visdom-num">{{localize "eon.wizard.visdom.kolumnGer"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-visdom-num">{{localize "eon.wizard.visdom.kolumnUtsattKvar"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr"></div>
+              </div>
+              {{#if visaInkRad}}
+              <div class="eon-ccw-datagrid__row">
+                <div class="eon-ccw-datagrid__cell">{{localize "eon.wizard.visdom.inkompetenser"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-visdom-num">{{ink.ger}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-visdom-num" title="{{localize 'eon.wizard.visdom.utsattHint'}}">{{ink.utsatt}}</div>
+                <div class="eon-ccw-datagrid__cell"><i class="fa-solid {{ink.ikon}} eon-ccw-visdom-status eon-ccw-visdom-status--{{ink.status}}"></i></div>
+              </div>
+              {{/if}}
+              {{#if visaGv1Rad}}
+              <div class="eon-ccw-datagrid__row">
+                <div class="eon-ccw-datagrid__cell">{{localize "eon.wizard.visdom.grundvarde1"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-visdom-num">{{gv1.ger}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-visdom-num" title="{{localize 'eon.wizard.visdom.utsattHint'}}">{{gv1.utsatt}}</div>
+                <div class="eon-ccw-datagrid__cell"><i class="fa-solid {{gv1.ikon}} eon-ccw-visdom-status eon-ccw-visdom-status--{{gv1.status}}"></i></div>
+              </div>
+              {{/if}}
+              {{#if visaKunskapsenheter}}
+              <div class="eon-ccw-datagrid__row">
+                <div class="eon-ccw-datagrid__cell">{{localize "eon.wizard.visdom.extraKunskapsenheter"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-visdom-num">{{kunskapsenheter.ger}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-visdom-num">
+                  <div class="eon-ccw-num-tiny-stepper eon-ccw-num-stepper--narrow" role="group">
+                    <button type="button" class="eon-ccw-num-step-btn" tabindex="-1" data-action="ccwHarleddOvStep" data-ccw-step-target="ccw_visdom_e_kunskap" data-ccw-step-delta="-1" title="{{localize 'eon.wizard.attrStepDown'}}" aria-label="{{localize 'eon.wizard.attrStepDown'}}">−</button>
+                    <input type="number" class="eon-ccw-narrow" name="ccw_visdom_e_kunskap" value="{{kunskapsenheter.forbrukat}}" min="0" step="1" data-dtype="Number" data-ccw-visdom-ger="{{kunskapsenheter.ger}}" title="{{localize 'eon.wizard.visdom.utsattEnheterHint'}}" />
+                    <button type="button" class="eon-ccw-num-step-btn" tabindex="-1" data-action="ccwHarleddOvStep" data-ccw-step-target="ccw_visdom_e_kunskap" data-ccw-step-delta="1" title="{{localize 'eon.wizard.attrStepUp'}}" aria-label="{{localize 'eon.wizard.attrStepUp'}}">+</button>
+                  </div>
+                </div>
+                <div class="eon-ccw-datagrid__cell"><i class="fa-solid {{kunskapsenheter.ikon}} eon-ccw-visdom-status eon-ccw-visdom-status--{{kunskapsenheter.status}}"></i></div>
+              </div>
+              {{/if}}
+              {{#if visaExpertisenheter}}
+              <div class="eon-ccw-datagrid__row">
+                <div class="eon-ccw-datagrid__cell">{{localize "eon.wizard.visdom.extraExpertisenheter"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-visdom-num">{{expertisenheter.ger}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-visdom-num">
+                  <div class="eon-ccw-num-tiny-stepper eon-ccw-num-stepper--narrow" role="group">
+                    <button type="button" class="eon-ccw-num-step-btn" tabindex="-1" data-action="ccwHarleddOvStep" data-ccw-step-target="ccw_visdom_e_expertiser" data-ccw-step-delta="-1" title="{{localize 'eon.wizard.attrStepDown'}}" aria-label="{{localize 'eon.wizard.attrStepDown'}}">−</button>
+                    <input type="number" class="eon-ccw-narrow" name="ccw_visdom_e_expertiser" value="{{expertisenheter.forbrukat}}" min="0" step="1" data-dtype="Number" data-ccw-visdom-ger="{{expertisenheter.ger}}" title="{{localize 'eon.wizard.visdom.utsattEnheterHint'}}" />
+                    <button type="button" class="eon-ccw-num-step-btn" tabindex="-1" data-action="ccwHarleddOvStep" data-ccw-step-target="ccw_visdom_e_expertiser" data-ccw-step-delta="1" title="{{localize 'eon.wizard.attrStepUp'}}" aria-label="{{localize 'eon.wizard.attrStepUp'}}">+</button>
+                  </div>
+                </div>
+                <div class="eon-ccw-datagrid__cell"><i class="fa-solid {{expertisenheter.ikon}} eon-ccw-visdom-status eon-ccw-visdom-status--{{expertisenheter.status}}"></i></div>
+              </div>
+              {{/if}}
+            </div>
+            {{#each fel}}<p class="eon-ccw-visdom-msg eon-ccw-visdom-msg--fel">{{this}}</p>{{/each}}
+            {{#each varningar}}<p class="eon-ccw-visdom-msg eon-ccw-visdom-msg--varning">{{this}}</p>{{/each}}
+            {{#if visaMarkeringHint}}<p class="eon-ccw-hint">{{localize "eon.wizard.visdom.hintMarkering"}}</p>{{/if}}
+            {{/if}}
+            {{else}}
+            <p class="eon-ccw-hint">{{localize "eon.wizard.visdom.ejAngiven"}}</p>
+            {{/if}}
+          </div>
+          {{/with}}
           <p class="eon-ccw-hint">{{localize "eon.wizard.fardigheterHintFordelning"}}</p>
           <div class="eon-ccw-fardighet-grupp eon-ccw-fardighet-grupp--valfria-enheter">
             <div class="eon-ccw-fardighet-grupp__head">
@@ -415,46 +483,13 @@
               <span class="eon-ccw-fardighet-grupp__pool" data-ccw-fardighet-pool="{{gruppKey}}">{{localize "eon.wizard.fardighetPool"}}: <strong data-ccw-fardighet-pool-value>{{pool}}</strong></span>
             </div>
             {{#if isOvrigWizardTyp}}
-            <div class="eon-ccw-datagrid eon-ccw-datagrid--fardighet-fordelning eon-ccw-datagrid--fardighet-ovrig-typer">
-              <div class="eon-ccw-datagrid__row eon-ccw-datagrid__row--head">
-                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet">{{localize "eon.wizard.fardighetKolumnFardighet"}}</div>
-                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-poang">{{localize "eon.wizard.fardighetKolumnPoang"}}</div>
-                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-slutligt6" title="{{localize 'eon.wizard.fardighetSlutligT6Hint'}}">{{localize "eon.wizard.fardighetKolumnSlutligT6"}}</div>
-                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-actions"></div>
-              </div>
-              {{#each rows}}
-              <div class="eon-ccw-datagrid__row">
-                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet">
-                  <input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_item" value="{{itemId}}" />
-                  <input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_grundvarde" value="0" data-dtype="Number" />
-                  {{#if isWizardCreatedFardighet}}
-                  <input type="text" class="eon-ccw-fardighet-ovrig-namn-input" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_namn" value="{{itemNamePlain}}" />
-                  {{else}}
-                  <span class="eon-ccw-fardighet-ovrig-namn">{{itemLabelHtml}}</span>
-                  {{/if}}
-                </div>
-                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-poang">
-                  <div class="eon-ccw-num-tiny-stepper eon-ccw-num-stepper--narrow" role="group">
-                    <button type="button" class="eon-ccw-num-step-btn" tabindex="-1" data-action="ccwHarleddOvStep" data-ccw-step-target="ccw_tf_{{../gruppKey}}_rf_{{index}}_poang" data-ccw-step-delta="-1" title="{{localize 'eon.wizard.attrStepDown'}}" aria-label="{{localize 'eon.wizard.attrStepDown'}}">−</button>
-                    <input type="number" class="eon-ccw-narrow" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_poang" value="{{poang}}" data-dtype="Number" min="0" max="8" step="1" />
-                    <button type="button" class="eon-ccw-num-step-btn" tabindex="-1" data-action="ccwHarleddOvStep" data-ccw-step-target="ccw_tf_{{../gruppKey}}_rf_{{index}}_poang" data-ccw-step-delta="1" title="{{localize 'eon.wizard.attrStepUp'}}" aria-label="{{localize 'eon.wizard.attrStepUp'}}">+</button>
-                  </div>
-                </div>
-                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-slutligt6 eon-ccw-datagrid__cell--readonly" data-ccw-fardighet-slutlig-t6 data-ccw-tf-g="{{../gruppKey}}" data-ccw-tf-i="{{index}}" title="{{localize 'eon.wizard.fardighetSlutligT6Hint'}}">{{slutligT6Display}}</div>
-                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-actions">
-                  <button type="button" class="eon-ccw-icon-btn" data-action="ccwFardighetRemoveRow" data-ccw-fardighet-grupp="{{../gruppKey}}" data-ccw-fardighet-index="{{index}}" title="{{localize 'eon.wizard.fardighetTaBortRad'}}" aria-label="{{localize 'eon.wizard.fardighetTaBortRad'}}"><i class="icon fa-solid fa-trash-can"></i></button>
-                </div>
-              </div>
-              {{/each}}
-            </div>
-            {{else}}
             <div class="eon-ccw-datagrid eon-ccw-datagrid--fardighet-fordelning eon-ccw-datagrid--fardighet-med-installningar">
               <div class="eon-ccw-datagrid__row eon-ccw-datagrid__row--head">
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet">{{localize "eon.wizard.fardighetKolumnFardighet"}}</div>
-                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-grundvarde">{{localize "eon.wizard.fardighetKolumnGrundvarde"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-grundvarde"></div>
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-poang">{{localize "eon.wizard.fardighetKolumnPoang"}}</div>
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-slutligt6" title="{{localize 'eon.wizard.fardighetSlutligT6Hint'}}">{{localize "eon.wizard.fardighetKolumnSlutligT6"}}</div>
-                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-inst" title="{{localize 'eon.sheets.actor.talang'}}">{{localize "eon.sheets.actor.talang"}}</div>
+                {{#if visaTalang}}<div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-inst" title="{{localize 'eon.sheets.actor.talang'}}">{{localize "eon.sheets.actor.talang"}}</div>{{else}}<div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-inst"></div>{{/if}}
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-inst" title="{{localize 'eon.sheets.actor.inkompetent'}}">{{localize "eon.sheets.actor.inkompetent"}}</div>
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-inst" title="{{localize 'eon.sheets.actor.blockering'}}">{{localize "eon.sheets.actor.blockering"}}</div>
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-actions"></div>
@@ -462,14 +497,85 @@
               {{#each rows}}
               <div class="eon-ccw-datagrid__row">
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet">
+                  <input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_item" value="{{itemId}}" />
+                  <div class="eon-ccw-fardighet-namn-wrap">
+                  {{#if isWizardCreatedFardighet}}
+                  <input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_skapad" value="1" />
+                  <input type="text" class="eon-ccw-fardighet-ovrig-namn-input" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_namn" value="{{itemNamePlain}}" placeholder="{{localize 'eon.items.nyFardighet'}}" />
+                  {{else}}
+                  <span class="eon-ccw-fardighet-ovrig-namn">{{itemLabelHtml}}</span>
+                  {{/if}}
+                  {{#if effektivtInkompetent}}<span class="eon-ccw-fardighet-badge eon-ccw-fardighet-badge--inkompetent" title="{{localize 'eon.sheets.actor.inkompetent'}}">I</span>{{/if}}
+                  {{#if talangInkompetensKrock}}<span class="eon-ccw-fardighet-badge eon-ccw-fardighet-badge--varning" title="{{localize 'eon.wizard.talangInkompetensKrock'}}"><i class="fa-solid fa-triangle-exclamation"></i></span>{{/if}}
+                  </div>
+                </div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-grundvarde"><input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_grundvarde" value="0" data-dtype="Number" /></div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-poang">
+                  <div class="eon-ccw-num-tiny-stepper eon-ccw-num-stepper--narrow" role="group">
+                    <button type="button" class="eon-ccw-num-step-btn" tabindex="-1" data-action="ccwHarleddOvStep" data-ccw-step-target="ccw_tf_{{../gruppKey}}_rf_{{index}}_poang" data-ccw-step-delta="-1" title="{{localize 'eon.wizard.attrStepDown'}}" aria-label="{{localize 'eon.wizard.attrStepDown'}}">−</button>
+                    <input type="number" class="eon-ccw-narrow" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_poang" value="{{poang}}" data-dtype="Number" min="0" max="8" step="1" {{#if blockering}}disabled title="{{localize 'eon.wizard.fardighetBlockeringIngaEnheter'}}"{{/if}} />
+                    <button type="button" class="eon-ccw-num-step-btn" tabindex="-1" data-action="ccwHarleddOvStep" data-ccw-step-target="ccw_tf_{{../gruppKey}}_rf_{{index}}_poang" data-ccw-step-delta="1" title="{{localize 'eon.wizard.attrStepUp'}}" aria-label="{{localize 'eon.wizard.attrStepUp'}}">+</button>
+                  </div>
+                </div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-slutligt6 eon-ccw-datagrid__cell--readonly" data-ccw-fardighet-slutlig-t6 data-ccw-tf-g="{{../gruppKey}}" data-ccw-tf-i="{{index}}" title="{{localize 'eon.wizard.fardighetSlutligT6Hint'}}">{{slutligT6Display}}</div>
+                {{#if ../visaTalang}}<div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-inst eon-ccw-datagrid__cell--chk"><input type="checkbox" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_talang" value="1" {{#if talang}}checked{{/if}} /></div>{{else}}<div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-inst"></div>{{/if}}
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-inst eon-ccw-datagrid__cell--chk"><input type="checkbox" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_inkompetent" value="1" {{#if inkompetent}}checked{{/if}} /></div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-inst eon-ccw-datagrid__cell--chk"><input type="checkbox" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_blockering" value="1" {{#if blockering}}checked{{/if}} /></div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-actions">
+                  <button type="button" class="eon-ccw-icon-btn" data-action="ccwFardighetRemoveRow" data-ccw-fardighet-grupp="{{../gruppKey}}" data-ccw-fardighet-index="{{index}}" title="{{localize 'eon.wizard.fardighetTaBortRad'}}" aria-label="{{localize 'eon.wizard.fardighetTaBortRad'}}"><i class="icon fa-solid fa-trash-can"></i></button>
+                </div>
+              </div>
+              {{/each}}
+            </div>
+            {{else}}
+            <div class="eon-ccw-datagrid eon-ccw-datagrid--fardighet-fordelning eon-ccw-datagrid--fardighet-med-installningar{{#if visaVisdomInk}} eon-ccw-datagrid--fardighet-visdom-ink{{/if}}{{#if visaVisdomGv1}} eon-ccw-datagrid--fardighet-visdom-gv1{{/if}}">
+              <div class="eon-ccw-datagrid__row eon-ccw-datagrid__row--head">
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet">{{localize "eon.wizard.fardighetKolumnFardighet"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-grundvarde">{{localize "eon.wizard.fardighetKolumnGrundvarde"}}</div>
+                {{#if visaVisdomGv1}}<div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-inst eon-ccw-visdom-hdr" title="{{localize 'eon.wizard.visdom.kolumnGv1Hint'}}">{{localize "eon.wizard.visdom.kolumnGv1"}}</div>{{/if}}
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-poang">{{localize "eon.wizard.fardighetKolumnPoang"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-slutligt6" title="{{localize 'eon.wizard.fardighetSlutligT6Hint'}}">{{localize "eon.wizard.fardighetKolumnSlutligT6"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-inst" title="{{localize 'eon.sheets.actor.talang'}}">{{localize "eon.sheets.actor.talang"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-inst" title="{{localize 'eon.sheets.actor.inkompetent'}}">{{localize "eon.sheets.actor.inkompetent"}}</div>
+                {{#if visaVisdomInk}}<div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-inst eon-ccw-visdom-hdr" title="{{localize 'eon.wizard.visdom.kolumnInkHint'}}">{{localize "eon.wizard.visdom.kolumnInk"}}</div>{{/if}}
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-inst" title="{{localize 'eon.sheets.actor.blockering'}}">{{localize "eon.sheets.actor.blockering"}}</div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--col-fardighet-actions"></div>
+              </div>
+              {{#each rows}}
+              <div class="eon-ccw-datagrid__row">
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet">
+                  <div class="eon-ccw-fardighet-namn-wrap">
                   {{#if showWizardMystikNamnInput}}
                   <input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_item" value="{{itemId}}" />
-                  <input type="text" class="eon-ccw-fardighet-ovrig-namn-input" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_namn" value="{{itemNamePlain}}" />
+                  <input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_skapad" value="1" />
+                  <input type="text" class="eon-ccw-fardighet-ovrig-namn-input" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_namn" value="{{itemNamePlain}}" placeholder="{{localize 'eon.items.nyFardighet'}}" />
                   {{else}}
                   {{{itemOptionsHtml}}}
                   {{/if}}
+                  {{#if effektivtInkompetent}}<span class="eon-ccw-fardighet-badge eon-ccw-fardighet-badge--inkompetent" title="{{localize 'eon.sheets.actor.inkompetent'}}: {{inkompetensKallaTitle}}">I</span>{{/if}}
+                  {{#if talangInkompetensKrock}}<span class="eon-ccw-fardighet-badge eon-ccw-fardighet-badge--varning" title="{{localize 'eon.wizard.talangInkompetensKrock'}}"><i class="fa-solid fa-triangle-exclamation"></i></span>{{/if}}
+                  </div>
+                  {{#if ../isKunskapGrupp}}
+                  {{#unless ../visaVisdomInk}}<input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_visdomInk" value="{{#if visdomInkompetent}}1{{/if}}" />{{/unless}}
+                  {{#unless ../visaVisdomGv1}}<input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_visdomGv1" value="{{#if visdomGv1}}1{{/if}}" />{{/unless}}
+                  {{/if}}
                 </div>
-                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-grundvarde"><input type="number" class="eon-ccw-narrow" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_grundvarde" value="{{grundvarde}}" data-dtype="Number" min="0" max="{{#if inkompetent}}1{{else}}8{{/if}}" step="1" title="{{localize 'eon.wizard.fardighetGrundvardeHint'}}" /></div>
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-grundvarde">{{#if grundvardeLast}}<input type="number" class="eon-ccw-narrow eon-ccw-grundvarde-last" value="1" readonly tabindex="-1" title="{{localize 'eon.wizard.visdom.grundvardeLastHint'}}" /><input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_grundvarde" value="{{grundvarde}}" data-ccw-visdom-ink="{{#if visdomInkEffektiv}}1{{/if}}" data-ccw-visdom-gv1="1" />{{else}}<input type="number" class="eon-ccw-narrow" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_grundvarde" value="{{grundvarde}}" data-dtype="Number" min="0" max="{{grundvardeMaxAttr}}" step="1" title="{{#if visdomGv1Effektiv}}{{localize 'eon.wizard.visdom.grundvardeFranVisdomHint'}}{{else}}{{localize 'eon.wizard.fardighetGrundvardeHint'}}{{/if}}" data-ccw-visdom-ink="{{#if visdomInkEffektiv}}1{{/if}}" data-ccw-visdom-gv1="{{#if visdomGv1Effektiv}}1{{/if}}" />{{/if}}</div>
+                {{#if ../visaVisdomGv1}}
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-inst eon-ccw-datagrid__cell--chk{{#if visdomOverGv1}} eon-ccw-visdom-cell--fel{{/if}}{{#if visdomGv1Ogiltig}} eon-ccw-visdom-cell--varning{{/if}}{{#if visdomOverlapp}} eon-ccw-visdom-cell--varning{{/if}}" {{#if visdomOverGv1}}title="{{localize 'eon.wizard.visdom.radOverGrans'}}"{{else if visdomGv1Ogiltig}}title="{{localize 'eon.wizard.visdom.varnGv1Ogiltig'}}"{{/if}}>
+                  {{#if ../visdomGv1Alla}}
+                  <input type="checkbox" checked disabled title="{{localize 'eon.wizard.visdom.samtligaLast'}}" />
+                  <input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_visdomGv1" value="{{#if visdomGv1}}1{{/if}}" />
+                  {{else if visdomGv1}}
+                  <input type="checkbox" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_visdomGv1" value="1" checked />
+                  {{else if visdomGv1Valbar}}
+                  <input type="checkbox" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_visdomGv1" value="1" />
+                  {{else}}
+                  <input type="checkbox" disabled title="{{localize 'eon.wizard.visdom.gv1EjValbar'}}" />
+                  <input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_visdomGv1" value="" />
+                  {{/if}}
+                </div>
+                {{/if}}
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-poang">
                   <div class="eon-ccw-num-tiny-stepper eon-ccw-num-stepper--narrow" role="group">
                     <button type="button" class="eon-ccw-num-step-btn" tabindex="-1" data-action="ccwHarleddOvStep" data-ccw-step-target="ccw_tf_{{../gruppKey}}_rf_{{index}}_poang" data-ccw-step-delta="-1" title="{{localize 'eon.wizard.attrStepDown'}}" aria-label="{{localize 'eon.wizard.attrStepDown'}}">−</button>
@@ -480,6 +586,16 @@
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-slutligt6 eon-ccw-datagrid__cell--readonly" data-ccw-fardighet-slutlig-t6 data-ccw-tf-g="{{../gruppKey}}" data-ccw-tf-i="{{index}}" title="{{localize 'eon.wizard.fardighetSlutligT6Hint'}}">{{slutligT6Display}}</div>
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-inst eon-ccw-datagrid__cell--chk"><input type="checkbox" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_talang" value="1" {{#if talang}}checked{{/if}} /></div>
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-inst eon-ccw-datagrid__cell--chk"><input type="checkbox" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_inkompetent" value="1" {{#if inkompetent}}checked{{/if}} /></div>
+                {{#if ../visaVisdomInk}}
+                <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-inst eon-ccw-datagrid__cell--chk{{#if visdomOverInk}} eon-ccw-visdom-cell--fel{{/if}}{{#if visdomOverlapp}} eon-ccw-visdom-cell--varning{{/if}}" {{#if visdomOverInk}}title="{{localize 'eon.wizard.visdom.radOverGrans'}}"{{/if}}>
+                  {{#if ../visdomInkAlla}}
+                  <input type="checkbox" checked disabled title="{{localize 'eon.wizard.visdom.samtligaLast'}}" />
+                  <input type="hidden" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_visdomInk" value="{{#if visdomInkompetent}}1{{/if}}" />
+                  {{else}}
+                  <input type="checkbox" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_visdomInk" value="1" {{#if visdomInkompetent}}checked{{/if}} />
+                  {{/if}}
+                </div>
+                {{/if}}
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-inst eon-ccw-datagrid__cell--chk"><input type="checkbox" name="ccw_tf_{{../gruppKey}}_rf_{{index}}_blockering" value="1" {{#if blockering}}checked{{/if}} /></div>
                 <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--col-fardighet-actions">
                   <button type="button" class="eon-ccw-icon-btn" data-action="ccwFardighetRemoveRow" data-ccw-fardighet-grupp="{{../gruppKey}}" data-ccw-fardighet-index="{{index}}" title="{{localize 'eon.wizard.fardighetTaBortRad'}}" aria-label="{{localize 'eon.wizard.fardighetTaBortRad'}}"><i class="icon fa-solid fa-trash-can"></i></button>
@@ -617,6 +733,10 @@
               <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--kd-niva">{{localize "eon.sheets.actor.niva1"}}</div>
               <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--kd-niva">{{localize "eon.sheets.actor.niva2"}}</div>
               <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--kd-niva">{{localize "eon.sheets.actor.niva3"}}</div>
+              <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--kd-markering">{{localize "eon.sheets.actor.last"}}</div>
+              <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--kd-markering">{{localize "eon.sheets.actor.svaghet"}}</div>
+              <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--kd-markering">{{localize "eon.sheets.actor.tvivel"}}</div>
+              <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--kd-markering">{{localize "eon.sheets.actor.storning"}}</div>
               <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--hdr eon-ccw-datagrid__cell--kd-actions"></div>
             </div>
             {{#each wizardDraft.karaktarsdrag}}
@@ -628,6 +748,10 @@
               <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--kd-niva"><input type="text" name="ccw_kd_{{@index}}_n1" value="{{niva1}}" autocomplete="off" /></div>
               <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--kd-niva"><input type="text" name="ccw_kd_{{@index}}_n2" value="{{niva2}}" autocomplete="off" /></div>
               <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--kd-niva"><input type="text" name="ccw_kd_{{@index}}_n3" value="{{niva3}}" autocomplete="off" /></div>
+              <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--kd-markering"><input type="checkbox" name="ccw_kd_{{@index}}_last" value="1" {{#if last}}checked{{/if}} aria-label="{{localize 'eon.sheets.actor.last'}}" /></div>
+              <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--kd-markering"><input type="checkbox" name="ccw_kd_{{@index}}_svaghet" value="1" {{#if svaghet}}checked{{/if}} aria-label="{{localize 'eon.sheets.actor.svaghet'}}" /></div>
+              <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--kd-markering"><input type="checkbox" name="ccw_kd_{{@index}}_tvivel" value="1" {{#if tvivel}}checked{{/if}} aria-label="{{localize 'eon.sheets.actor.tvivel'}}" /></div>
+              <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--kd-markering"><input type="checkbox" name="ccw_kd_{{@index}}_storning" value="1" {{#if storning}}checked{{/if}} aria-label="{{localize 'eon.sheets.actor.storning'}}" /></div>
               <div class="eon-ccw-datagrid__cell eon-ccw-datagrid__cell--kd-actions">
                 {{#if (gt @index 1)}}
                 <button type="button" class="eon-ccw-icon-btn" data-action="ccwKaraktarsdragRemoveRow" data-ccw-kd-index="{{@index}}" title="{{localize 'eon.wizard.fardighetTaBortRad'}}" aria-label="{{localize 'eon.wizard.fardighetTaBortRad'}}"><i class="icon fa-solid fa-trash-can"></i></button>

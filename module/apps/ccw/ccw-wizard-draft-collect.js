@@ -18,12 +18,17 @@ import { getMergedWizardData } from "./ccw-wizard-draft-merge.js";
 import {
     normalizeWizardNumStr,
     clampWizardFieldToNonNegativeIntStr,
-    clampWizardFardighetPoangStr,
-    clampWizardFardighetGrundvardeForInkompetentStr,
-    clampWizardFardighetPoangStrForRow,
     wizardHarleddTotaltDisplayText,
-    applyMystikOmstoptFornimmaFardighetRows
+    applyMystikOmstoptFornimmaFardighetRows,
+    resolveWizardFardighetRadStatus,
+    clampWizardFardighetPoangToCap
 } from "./ccw-fardighet-rules.js";
+import {
+    VISDOM_FARDIGHET_GRUPP,
+    VISDOM_ENHET_KEYS,
+    getWizardVisdomEffekter,
+    getKunskapRadVisdomFlaggor
+} from "./ccw-visdom-rules.js";
 
 /**
  * Läs alla ccw_*-fält från DOM till wizardData-objekt.
@@ -151,30 +156,47 @@ export function collectWizardDraftFromRoot(root, actor = null) {
         draft.fardighetFordelning = {};
     }
     if (activeTab === "fardigheter") {
+        const visdomEffekter = getWizardVisdomEffekter(draft);
+        if (!draft.visdomEnheter || typeof draft.visdomEnheter !== "object") draft.visdomEnheter = {};
+        for (const visdomEnhetKey of VISDOM_ENHET_KEYS) {
+            /* Fältet visar Utsatt (förbrukade extra enheter från Visdom). */
+            const utsattFalt = queryField(`ccw_visdom_e_${visdomEnhetKey}`);
+            if (!(utsattFalt instanceof HTMLInputElement)) continue;
+            const utsattRaw = parseInt(utsattFalt.value, 10);
+            draft.visdomEnheter[visdomEnhetKey] = String(Number.isFinite(utsattRaw) ? Math.max(0, utsattRaw) : 0);
+        }
         for (const fardighetsGruppKey of ENHETER_FARDIGHET_GRUPP_KEYS) {
             const fardighetRows = [];
             let rowIndex = 0;
             while (root.querySelector(`[name="ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_item"]`)) {
                 let itemId = fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_item`).toString().trim();
                 if (WIZARD_OVRIGA_ENHET_KEYS.includes(fardighetsGruppKey)) {
+                    /* Förmågor kan inte ha Talang; ingen checkbox renderas för dem. */
+                    const radStatusOvrig = resolveWizardFardighetRadStatus({
+                        talang:
+                            fardighetsGruppKey !== "fFormagor" &&
+                            Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_talang`)),
+                        inkompetent: Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_inkompetent`)),
+                        blockering: Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_blockering`)),
+                        grundvardeRaw: "0"
+                    });
                     const rowObj = {
                         itemId,
                         grundvarde: "0",
-                        poang: clampWizardFardighetPoangStr(
-                            numericFieldStr(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_poang`),
-                            false
+                        poang: String(
+                            clampWizardFardighetPoangToCap(
+                                numericFieldStr(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_poang`),
+                                radStatusOvrig.poangCap
+                            )
                         ),
-                        talang: false,
-                        inkompetent: false,
-                        blockering: false
+                        talang: fardighetsGruppKey !== "fFormagor" && Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_talang`)),
+                        inkompetent: Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_inkompetent`)),
+                        blockering: Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_blockering`))
                     };
-                    const prevArr = Array.isArray(draft.fardighetFordelning[fardighetsGruppKey])
-                        ? draft.fardighetFordelning[fardighetsGruppKey]
-                        : [];
-                    const prevRow = prevArr[rowIndex];
-                    const prevId = (prevRow?.itemId ?? "").toString().trim();
-                    if (prevId && prevId === itemId && prevRow?.[CCW_WIZARD_CREATED_FARDIGHET_ROW] === true) {
+                    /* Wizard-skapad rad: namnet sparas i draften, itemet skapas vid Slutför. */
+                    if (Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_skapad`))) {
                         rowObj[CCW_WIZARD_CREATED_FARDIGHET_ROW] = true;
+                        rowObj.namn = fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_namn`).toString().trim();
                     }
                     fardighetRows.push(rowObj);
                     rowIndex += 1;
@@ -182,30 +204,44 @@ export function collectWizardDraftFromRoot(root, actor = null) {
                 }
                 const inkompetent = Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_inkompetent`));
                 const blockering = Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_blockering`));
+                const talang = Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_talang`));
                 const grundvardeRaw = numericFieldStr(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_grundvarde`);
-                const grundStr = clampWizardFardighetGrundvardeForInkompetentStr(grundvardeRaw, inkompetent);
+                const arKunskap = fardighetsGruppKey === VISDOM_FARDIGHET_GRUPP;
+                /* Kryssruta eller dolt fält ("1"/"") – dolt när kolumnen inte visas eller är låst vid "Samtliga". */
+                const visdomInkompetent =
+                    arKunskap && Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_visdomInk`));
+                const visdomGv1 =
+                    arKunskap && Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_visdomGv1`));
+                const radStatus = resolveWizardFardighetRadStatus({
+                    talang,
+                    inkompetent,
+                    blockering,
+                    ...(arKunskap ? getKunskapRadVisdomFlaggor({ visdomInkompetent, visdomGv1 }, visdomEffekter) : {}),
+                    grundvardeRaw
+                });
                 const rowObj = {
                     itemId,
-                    grundvarde: grundStr,
-                    poang: clampWizardFardighetPoangStrForRow(
-                        numericFieldStr(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_poang`),
-                        inkompetent,
-                        blockering,
-                        grundStr
+                    grundvarde: String(radStatus.grundvardeBas),
+                    poang: String(
+                        clampWizardFardighetPoangToCap(
+                            numericFieldStr(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_poang`),
+                            radStatus.poangCap
+                        )
                     )
                 };
-                rowObj.talang = Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_talang`));
+                rowObj.talang = talang;
                 rowObj.inkompetent = inkompetent;
                 rowObj.blockering = blockering;
-                if (fardighetsGruppKey === "mystik") {
-                    const prevArr = Array.isArray(draft.fardighetFordelning[fardighetsGruppKey])
-                        ? draft.fardighetFordelning[fardighetsGruppKey]
-                        : [];
-                    const prevRow = prevArr[rowIndex];
-                    const prevId = (prevRow?.itemId ?? "").toString().trim();
-                    if (prevId && prevId === itemId && prevRow?.[CCW_WIZARD_CREATED_FARDIGHET_ROW] === true) {
-                        rowObj[CCW_WIZARD_CREATED_FARDIGHET_ROW] = true;
-                    }
+                if (arKunskap) {
+                    rowObj.visdomInkompetent = visdomInkompetent;
+                    rowObj.visdomGv1 = visdomGv1;
+                }
+                if (
+                    fardighetsGruppKey === "mystik" &&
+                    Boolean(fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_skapad`))
+                ) {
+                    rowObj[CCW_WIZARD_CREATED_FARDIGHET_ROW] = true;
+                    rowObj.namn = fieldValue(`ccw_tf_${fardighetsGruppKey}_rf_${rowIndex}_namn`).toString().trim();
                 }
                 fardighetRows.push(rowObj);
                 rowIndex += 1;
@@ -294,7 +330,11 @@ export function collectWizardDraftFromRoot(root, actor = null) {
                 namn: fieldValue(`ccw_kd_${karaktarsdragIndex}_namn`).toString().trim(),
                 niva1: fieldValue(`ccw_kd_${karaktarsdragIndex}_n1`).toString().trim(),
                 niva2: fieldValue(`ccw_kd_${karaktarsdragIndex}_n2`).toString().trim(),
-                niva3: fieldValue(`ccw_kd_${karaktarsdragIndex}_n3`).toString().trim()
+                niva3: fieldValue(`ccw_kd_${karaktarsdragIndex}_n3`).toString().trim(),
+                last: Boolean(fieldValue(`ccw_kd_${karaktarsdragIndex}_last`)),
+                svaghet: Boolean(fieldValue(`ccw_kd_${karaktarsdragIndex}_svaghet`)),
+                tvivel: Boolean(fieldValue(`ccw_kd_${karaktarsdragIndex}_tvivel`)),
+                storning: Boolean(fieldValue(`ccw_kd_${karaktarsdragIndex}_storning`))
             });
             karaktarsdragIndex += 1;
         }

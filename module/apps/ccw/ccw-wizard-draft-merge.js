@@ -20,12 +20,18 @@ import {
     clampWizardFieldToNonNegativeIntStr,
     clampWizardFardighetGrundTvardeStr,
     clampWizardFardighetPoangStr,
-    clampWizardFardighetGrundvardeForInkompetentStr,
-    clampWizardFardighetPoangStrForRow,
     defaultWizardFardighetGrundForCcwDraft,
     applyMystikOmstoptFornimmaFardighetRows,
-    emptyFardighetFordelningRow
+    emptyFardighetFordelningRow,
+    resolveWizardFardighetRadStatus,
+    clampWizardFardighetPoangToCap
 } from "./ccw-fardighet-rules.js";
+import {
+    VISDOM_FARDIGHET_GRUPP,
+    VISDOM_ENHET_KEYS,
+    getWizardVisdomEffekter,
+    getKunskapRadVisdomFlaggor
+} from "./ccw-visdom-rules.js";
 
 /**
  * Merge persisted flags with defaults (djup merge).
@@ -68,7 +74,11 @@ export function getMergedWizardData(actor) {
             namn: (row.namn ?? "").toString().trim(),
             niva1: (row.niva1 ?? "").toString().trim(),
             niva2: (row.niva2 ?? "").toString().trim(),
-            niva3: (row.niva3 ?? "").toString().trim()
+            niva3: (row.niva3 ?? "").toString().trim(),
+            last: Boolean(row.last),
+            svaghet: Boolean(row.svaghet),
+            tvivel: Boolean(row.tvivel),
+            storning: Boolean(row.storning)
         };
     });
     while (merged.karaktarsdrag.length < 2) {
@@ -140,6 +150,11 @@ export function getMergedWizardData(actor) {
         merged.fardighetFordelning = {};
     }
     if (actor) applyMystikOmstoptFornimmaFardighetRows(actor, merged);
+    if (!merged.visdomEnheter || typeof merged.visdomEnheter !== "object") merged.visdomEnheter = {};
+    for (const visdomEnhetKey of VISDOM_ENHET_KEYS) {
+        merged.visdomEnheter[visdomEnhetKey] = clampWizardFieldToNonNegativeIntStr(merged.visdomEnheter[visdomEnhetKey]);
+    }
+    const visdomEffekter = getWizardVisdomEffekter(merged);
     for (const key of ENHETER_FARDIGHET_GRUPP_KEYS) {
         const arr = merged.fardighetFordelning[key];
         if (!Array.isArray(arr)) {
@@ -160,15 +175,27 @@ export function getMergedWizardData(actor) {
             const itemId = (row.itemId ?? "").toString().trim();
             const ccwCreated = !!row[CCW_WIZARD_CREATED_FARDIGHET_ROW];
             if (WIZARD_OVRIGA_ENHET_KEYS.includes(key)) {
-                return {
+                /* Förmågor kan inte ha Talang (Rollpersonen kap. 8–9). */
+                const talangOvrig = key !== "fFormagor" && !!row.talang;
+                const inkompetentOvrig = !!row.inkompetent;
+                const blockeringOvrig = !!row.blockering;
+                const radStatusOvrig = resolveWizardFardighetRadStatus({
+                    talang: talangOvrig,
+                    inkompetent: inkompetentOvrig,
+                    blockering: blockeringOvrig,
+                    grundvardeRaw: "0"
+                });
+                const mergedOvrigRow = {
                     itemId,
                     grundvarde: "0",
-                    poang: clampWizardFardighetPoangStr(row.poang, false),
-                    talang: false,
-                    inkompetent: false,
-                    blockering: false,
+                    poang: String(clampWizardFardighetPoangToCap(row.poang, radStatusOvrig.poangCap)),
+                    talang: talangOvrig,
+                    inkompetent: inkompetentOvrig,
+                    blockering: blockeringOvrig,
                     [CCW_WIZARD_CREATED_FARDIGHET_ROW]: ccwCreated
                 };
+                if (ccwCreated) mergedOvrigRow.namn = (row.namn ?? "").toString();
+                return mergedOvrigRow;
             }
             const itemDoc = itemId && actor?.items?.get ? actor.items.get(itemId) : null;
             const defaultGrundvarde = defaultWizardFardighetGrundForCcwDraft(
@@ -183,17 +210,33 @@ export function getMergedWizardData(actor) {
                 String(row.grundvarde).trim() !== "";
             const inkompetent = !!row.inkompetent;
             const blockering = !!row.blockering;
+            const talang = !!row.talang;
             const grundRaw = hasStoredGrund ? row.grundvarde : defaultGrundvarde;
-            const grundStr = clampWizardFardighetGrundvardeForInkompetentStr(grundRaw, inkompetent);
-            return {
+            const arKunskap = key === VISDOM_FARDIGHET_GRUPP;
+            const visdomInkompetent = arKunskap && row.visdomInkompetent === true;
+            const visdomGv1 = arKunskap && row.visdomGv1 === true;
+            const radStatus = resolveWizardFardighetRadStatus({
+                talang,
+                inkompetent,
+                blockering,
+                ...(arKunskap ? getKunskapRadVisdomFlaggor({ visdomInkompetent, visdomGv1 }, visdomEffekter) : {}),
+                grundvardeRaw: grundRaw
+            });
+            const mergedRow = {
                 itemId,
-                grundvarde: grundStr,
-                poang: clampWizardFardighetPoangStrForRow(row.poang, inkompetent, blockering, grundStr),
-                talang: !!row.talang,
+                grundvarde: String(radStatus.grundvardeBas),
+                poang: String(clampWizardFardighetPoangToCap(row.poang, radStatus.poangCap)),
+                talang,
                 inkompetent,
                 blockering,
                 [CCW_WIZARD_CREATED_FARDIGHET_ROW]: ccwCreated
             };
+            if (arKunskap) {
+                mergedRow.visdomInkompetent = visdomInkompetent;
+                mergedRow.visdomGv1 = visdomGv1;
+            }
+            if (ccwCreated && key === "mystik") mergedRow.namn = (row.namn ?? "").toString();
+            return mergedRow;
         });
     }
     if (merged.fardighetFordelning) {

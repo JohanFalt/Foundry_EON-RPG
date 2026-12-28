@@ -244,21 +244,21 @@ section.eon-roller {
 }
 
 /* chat – pergament / manuskript */
-#chat-log,
-#chat {    
+:where(body:not(.eon-plain-chat)) #chat-log,
+:where(body:not(.eon-plain-chat)) #chat {    
   font-family: var(--main-chat-font-siffror);
   background: var(--chat-background-color);
   background-blend-mode: multiply;
 }
 
-#chat-log .chat-message,
-#chat .chat-message {
+:where(body:not(.eon-plain-chat)) #chat-log .chat-message,
+:where(body:not(.eon-plain-chat)) #chat .chat-message {
   padding: 0;
   margin: 0.4em 0;
 }
 
-#chat-log .message,
-#chat .message {
+:where(body:not(.eon-plain-chat)) #chat-log .message,
+:where(body:not(.eon-plain-chat)) #chat .message {
   border: var(--chat-border-message);
   color: var(--chat-text-color);
   background: var(--eon-chat-paper);
@@ -266,8 +266,8 @@ section.eon-roller {
   border-radius: 2px;
 }
 
-#chat-log .message .message-header,
-#chat .message .message-header {
+:where(body:not(.eon-plain-chat)) #chat-log .message .message-header,
+:where(body:not(.eon-plain-chat)) #chat .message .message-header {
   font-family: var(--main-chat-rubrik);
   font-size: var(--chat-font-large); 
   padding: 6px 10px;
@@ -279,23 +279,23 @@ section.eon-roller {
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
 }
 
-#chat-log .message .message-header .message-sender,
-#chat .message .message-header .message-sender {
+:where(body:not(.eon-plain-chat)) #chat-log .message .message-header .message-sender,
+:where(body:not(.eon-plain-chat)) #chat .message .message-header .message-sender {
   color: var(--chat-header-text-color);
 }
 
-#chat-log .message .message-content,
-#chat .message .message-content {
+:where(body:not(.eon-plain-chat)) #chat-log .message .message-content,
+:where(body:not(.eon-plain-chat)) #chat .message .message-content {
   padding: 0;
 }
 
-#chat-log .eon-chat-card,
-#chat .eon-chat-card {
+:where(body:not(.eon-plain-chat)) #chat-log .eon-chat-card,
+:where(body:not(.eon-plain-chat)) #chat .eon-chat-card {
   padding: 4px 0 0;
 }
 
-#chat-log .tray-title-area,
-#chat .tray-title-area {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-title-area,
+:where(body:not(.eon-plain-chat)) #chat .tray-title-area {
   font-family: var(--main-chat-rubrik);
   font-size: var(--chat-font-x-large);
   color: var(--eon-chat-accent);
@@ -306,16 +306,16 @@ section.eon-roller {
   line-height: 1.25;
 }
 
-#chat-log .tray-title-area h4,
-#chat .tray-title-area h4 {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-title-area h4,
+:where(body:not(.eon-plain-chat)) #chat .tray-title-area h4 {
   margin: 0;
   font-size: inherit;
   font-weight: inherit;
   color: inherit;
 }
 
-#chat-log .tray-action-area,
-#chat .tray-action-area {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-action-area,
+:where(body:not(.eon-plain-chat)) #chat .tray-action-area {
   padding: 4px 12px;
   margin: 2px 0;
   font-family: var(--main-chat-font);
@@ -324,8 +324,8 @@ section.eon-roller {
   color: var(--eon-chat-ink);
 }
 
-#chat-log .tray-section-header,
-#chat .tray-section-header {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-section-header,
+:where(body:not(.eon-plain-chat)) #chat .tray-section-header {
   display: block;
   font-family: var(--main-chat-rubrik);
   font-size: 13px;
@@ -338,8 +338,8 @@ section.eon-roller {
   border-bottom: 1px solid var(--eon-chat-wood);
 }
 
-#chat-log .tray-roll-area,
-#chat .tray-roll-area {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-roll-area,
+:where(body:not(.eon-plain-chat)) #chat .tray-roll-area {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -352,28 +352,28 @@ section.eon-roller {
   border-radius: 3px;
 }
 
-#chat-log .tray-roll-area .black-dice,
-#chat .tray-roll-area .black-dice {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-roll-area .black-dice,
+:where(body:not(.eon-plain-chat)) #chat .tray-roll-area .black-dice {
   color: #1a1a1a;
 }
 
-#chat-log .tray-roll-area .red-dice,
-#chat .tray-roll-area .red-dice {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-roll-area .red-dice,
+:where(body:not(.eon-plain-chat)) #chat .tray-roll-area .red-dice {
   color: #a31818;
 }
 
-#chat-log .tray-roll-area .green-dice,
-#chat .tray-roll-area .green-dice {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-roll-area .green-dice,
+:where(body:not(.eon-plain-chat)) #chat .tray-roll-area .green-dice {
   color: #1a6b2e;
 }
 
-#chat-log .tray-roll-area .blue-dice,
-#chat .tray-roll-area .blue-dice {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-roll-area .blue-dice,
+:where(body:not(.eon-plain-chat)) #chat .tray-roll-area .blue-dice {
   color: #1e4a8c;
 }
 
-#chat-log .tray-roll-area .tray-dice,
-#chat .tray-roll-area .tray-dice {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-roll-area .tray-dice,
+:where(body:not(.eon-plain-chat)) #chat .tray-roll-area .tray-dice {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -390,20 +390,20 @@ section.eon-roller {
   box-shadow: 0 1px 2px rgba(42, 31, 22, 0.18);
 }
 
-#chat-log .tray-roll-area .tray-dice-max.ob-roll,
-#chat .tray-roll-area .tray-dice-max.ob-roll {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-roll-area .tray-dice-max.ob-roll,
+:where(body:not(.eon-plain-chat)) #chat .tray-roll-area .tray-dice-max.ob-roll {
   opacity: 0.45;
   border-style: dashed;
 }
 
-#chat-log .tray-roll-area .tray-dice-max,
-#chat .tray-roll-area .tray-dice-max {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-roll-area .tray-dice-max,
+:where(body:not(.eon-plain-chat)) #chat .tray-roll-area .tray-dice-max {
   opacity: 0.95;
   border-color: var(--eon-chat-accent);
 }
 
-#chat-log .tray-roll-area .tray-dice-value,
-#chat .tray-roll-area .tray-dice-value {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-roll-area .tray-dice-value,
+:where(body:not(.eon-plain-chat)) #chat .tray-roll-area .tray-dice-value {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -420,8 +420,8 @@ section.eon-roller {
   box-shadow: 0 1px 2px rgba(42, 31, 22, 0.18);
 }
 
-#chat-log .tray-result-area,
-#chat .tray-result-area {
+:where(body:not(.eon-plain-chat)) #chat-log .tray-result-area,
+:where(body:not(.eon-plain-chat)) #chat .tray-result-area {
   font-family: var(--main-chat-rubrik);
   font-size: var(--chat-font-large);
   background: var(--chat-header-background-color);
@@ -434,4 +434,88 @@ section.eon-roller {
   overflow: hidden;
   text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
   letter-spacing: 0.02em;
+}
+
+/* Foundrys vanliga chatt: Eons kort följer Foundrys utseende, bara layout och tärningsfärger är Eons */
+body.eon-plain-chat .chat-message .tray-title-area {
+  margin: 4px 0;
+  font-size: 1.15em;
+  font-weight: bold;
+}
+
+body.eon-plain-chat .chat-message .tray-title-area h4 {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+body.eon-plain-chat .chat-message .tray-action-area {
+  margin: 4px 0;
+}
+
+body.eon-plain-chat .chat-message .tray-section-header {
+  display: block;
+  margin-top: 4px;
+}
+
+body.eon-plain-chat .chat-message .tray-roll-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+}
+
+/* Ljus tärningsruta, så att alla tärningsfärger syns i både ljust och mörkt tema */
+body.eon-plain-chat .chat-message .tray-dice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.65em;
+  height: 1.65em;
+  font-size: 1.35em;
+  line-height: 1;
+  background: #f4f4f4;
+  border: 1px solid #7a7a7a;
+  border-radius: 3px;
+}
+
+body.eon-plain-chat .chat-message .tray-dice-value {
+  width: auto;
+  min-width: 1.75em;
+  height: 1.75em;
+  padding: 0 6px;
+  font-size: 1em;
+  font-weight: bold;
+}
+
+body.eon-plain-chat .chat-message .tray-dice-max.ob-roll {
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+body.eon-plain-chat .chat-message .tray-dice.black-dice {
+  color: #1a1a1a;
+}
+
+body.eon-plain-chat .chat-message .tray-dice.red-dice {
+  color: #a31818;
+}
+
+body.eon-plain-chat .chat-message .tray-dice.green-dice {
+  color: #1a6b2e;
+}
+
+body.eon-plain-chat .chat-message .tray-dice.blue-dice {
+  color: #1e4a8c;
+}
+
+body.eon-plain-chat .chat-message .tray-result-area {
+  margin: 6px 0 2px;
+  padding: 4px 8px;
+  font-size: 1.15em;
+  font-weight: bold;
+  background: rgba(128, 128, 128, 0.2);
+  border: 1px solid rgba(128, 128, 128, 0.6);
+  border-radius: 3px;
 }

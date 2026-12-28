@@ -11,26 +11,34 @@ import {
     validateValfriaEgenskaperForFinish,
     partitionFolkslagEgenskaper,
     loadFolkslag5Doc,
+    resolveStartsprakRows,
     SPRAK5_PACK,
-    CCW_EGENSKAP_SOURCE_UUID_FLAG
+    CCW_EGENSKAP_SOURCE_UUID_FLAG,
+    CCW_FOLKSLAG_MANAGED_FLAG
 } from "../folkslag-wizard-helper.js";
 import {
     EON_CCW_FLAG_SCOPE,
     HARLEDDA_KEYS,
     ENHETER_FARDIGHET_GRUPP_KEYS,
     WIZARD_OVRIGA_ENHET_KEYS,
-    CCW_FARDIGHET_ENHETER_MAX
+    CCW_WIZARD_CREATED_FARDIGHET_ROW
 } from "./ccw-constants-keys.js";
 import { defaultWizardData } from "./ccw-wizard-draft-defaults.js";
 import {
     attributVardeTillHarleddT6Attribut,
     wizardFardighetItemMatchesWizardKey,
-    clampWizardFardighetPoangValue,
-    clampWizardFardighetGrundvardeForInkompetentValue,
-    clampWizardFardighetPoangValueForRow,
     fardighetsvardeToTvardeBonus,
-    defaultWizardFardighetGrundFardighetsvarde
+    defaultWizardFardighetGrundFardighetsvarde,
+    resolveWizardFardighetRadStatus,
+    clampWizardFardighetPoangToCap,
+    tvardeBonusToFardighetsvarde,
+    wizardEnhetKeyToFardighetItemGrupp,
+    buildWizardOvrigFardighetItemData,
+    buildWizardMystikFardighetItemData,
+    normaliseraItemNamnForJamforelse,
+    hittaEmbeddedItemPaNamn
 } from "./ccw-fardighet-rules.js";
+import { VISDOM_FARDIGHET_GRUPP, getWizardVisdomEffekter, getKunskapRadVisdomFlaggor } from "./ccw-visdom-rules.js";
 
 /**
  * @param {string} valueString
@@ -113,8 +121,10 @@ export async function ensureRollperson5StartingItems(actor) {
 }
 
 /**
- * Bygg `system.egenskap.karaktärsdrag` (Eon 5) från wizardrader; tomma rader utelämnas.
- * @param {Array<{ namn?: string, niva1?: string, niva2?: string, niva3?: string }>} rows
+ * Bygg `system.egenskap.karaktärsdrag` (Eon 5) från wizardrader; helt tomma rader utelämnas.
+ * Markeringarna sparas som 0/1, och Svaghet i fältet `svarighet`, som på rollformuläret.
+ * Regel: [RB s. 56 Låsningar, Svagheter och Störningar], [RB s. 148 Tvivel]
+ * @param {Array<{ namn?: string, niva1?: string, niva2?: string, niva3?: string, last?: boolean, svaghet?: boolean, tvivel?: boolean, storning?: boolean }>} rows
  * @returns {object[]}
  */
 function buildEon5KaraktarsdragFromWizardRows(rows) {
@@ -135,12 +145,17 @@ function buildEon5KaraktarsdragFromWizardRows(rows) {
         const niva1Text = (row.niva1 ?? "").toString().trim();
         const niva2Text = (row.niva2 ?? "").toString().trim();
         const niva3Text = (row.niva3 ?? "").toString().trim();
-        if (!namn && !niva1Text && !niva2Text && !niva3Text) continue;
+        const harMarkering = Boolean(row.last || row.svaghet || row.tvivel || row.storning);
+        if (!namn && !niva1Text && !niva2Text && !niva3Text && !harMarkering) continue;
         const karaktarsdrag = emptyDrag();
         karaktarsdrag.namn = namn;
         karaktarsdrag.niva1.text = niva1Text;
         karaktarsdrag.niva2.text = niva2Text;
         karaktarsdrag.niva3.text = niva3Text;
+        karaktarsdrag.last = row.last ? 1 : 0;
+        karaktarsdrag.svarighet = row.svaghet ? 1 : 0;
+        karaktarsdrag.tvivel = row.tvivel ? 1 : 0;
+        karaktarsdrag.storning = row.storning ? 1 : 0;
         out.push(karaktarsdrag);
     }
     return out;
@@ -304,61 +319,155 @@ export async function applyCharacterCreationFinish(actor, wizardData) {
 
     await ensureRollperson5StartingItems(actor);
 
+    /** Namn på färdigheter och språk som redan fanns och därför inte lades till igen (visas efter Slutför). */
+    /** @type {string[]} */
+    const finnsRedanNamn = [];
+
     {
         const fardighetFordelning = mergedDraft.fardighetFordelning ?? {};
+        const visdomEffekter = getWizardVisdomEffekter(mergedDraft);
+        /** Kunskapsfärdigheter som hanterats via rader (Visdom "Samtliga" appliceras på resten nedan). */
+        const hanteradeKunskapIds = new Set();
         /** @type {{ _id: string, system: Record<string, unknown> }[]} */
         const updates = [];
+        /**
+         * Värde och inställningar för en rad i flik 9.
+         * @param {string} fardighetsGruppKey
+         * @param {object} row
+         * @returns {{ varde: { tvarde: number, bonus: number }, installningar: { talang: boolean, inkompetent: boolean, blockering: boolean } }}
+         */
+        const beraknaRadSystem = (fardighetsGruppKey, row) => {
+            if (WIZARD_OVRIGA_ENHET_KEYS.includes(fardighetsGruppKey)) {
+                const radStatusOvrig = resolveWizardFardighetRadStatus({
+                    talang: fardighetsGruppKey !== "fFormagor" && !!row.talang,
+                    inkompetent: !!row.inkompetent,
+                    blockering: !!row.blockering,
+                    grundvardeRaw: "0"
+                });
+                const poang = clampWizardFardighetPoangToCap(row.poang, radStatusOvrig.poangCap);
+                const t6Pool = fardighetsvardeToTvardeBonus(Math.min(radStatusOvrig.maxFardighetsvarde, poang));
+                return {
+                    varde: { tvarde: t6Pool.tvarde, bonus: t6Pool.bonus },
+                    installningar: {
+                        talang: radStatusOvrig.talang,
+                        inkompetent: radStatusOvrig.inkompetent,
+                        blockering: radStatusOvrig.blockering
+                    }
+                };
+            }
+            const arKunskap = fardighetsGruppKey === VISDOM_FARDIGHET_GRUPP;
+            /* Effektiv status: Visdom (endast kunskap) + Talang/Inkompetens tar ut varandra (alla grupper). */
+            const radStatus = resolveWizardFardighetRadStatus({
+                talang: !!row.talang,
+                inkompetent: !!row.inkompetent,
+                blockering: !!row.blockering,
+                ...(arKunskap ? getKunskapRadVisdomFlaggor(row, visdomEffekter) : {}),
+                grundvardeRaw: row.grundvarde
+            });
+            const poang = clampWizardFardighetPoangToCap(row.poang, radStatus.poangCap);
+            const combinedFv = Math.min(radStatus.maxFardighetsvarde, radStatus.grundvardeEffektivt + poang);
+            const t6Pool = fardighetsvardeToTvardeBonus(combinedFv);
+            return {
+                varde: { tvarde: t6Pool.tvarde, bonus: t6Pool.bonus },
+                installningar: {
+                    talang: radStatus.talang,
+                    inkompetent: radStatus.inkompetent,
+                    blockering: radStatus.blockering
+                }
+            };
+        };
+
+        /* Nya övriga färdigheter och mystikfärdigheter från wizarden skapas här, vid Slutför (som språk). */
+        /** @type {object[]} */
+        const nyaFardighetItems = [];
+        /** Nycklar `grupp|namn` som redan skapats eller tagits om hand i den här körningen. */
+        const hanteradeNyaNamn = new Set();
         for (const fardighetsGruppKey of ENHETER_FARDIGHET_GRUPP_KEYS) {
             const rows = Array.isArray(fardighetFordelning[fardighetsGruppKey]) ? fardighetFordelning[fardighetsGruppKey] : [];
             for (const row of rows) {
                 const itemId = (row.itemId ?? "").toString().trim();
+                const nyWizardRad =
+                    !itemId &&
+                    row[CCW_WIZARD_CREATED_FARDIGHET_ROW] === true &&
+                    (fardighetsGruppKey === "mystik" || WIZARD_OVRIGA_ENHET_KEYS.includes(fardighetsGruppKey));
+                if (nyWizardRad) {
+                    const namnRaw = (row.namn ?? "").toString().trim();
+                    const harInnehall =
+                        parseIntSafe(row.poang) > 0 || !!row.talang || !!row.inkompetent || !!row.blockering;
+                    /* Helt tom rad (inget namn, inga enheter, inga val) skapas inte. */
+                    if (!namnRaw && !harInnehall) continue;
+                    const namn = namnRaw || game.i18n.localize("eon.items.nyFardighet");
+                    const itemGrupp = wizardEnhetKeyToFardighetItemGrupp(fardighetsGruppKey);
+                    const nyckel = `${itemGrupp}|${normaliseraItemNamnForJamforelse(namn)}`;
+                    if (hanteradeNyaNamn.has(nyckel)) {
+                        finnsRedanNamn.push(namn);
+                        continue;
+                    }
+                    hanteradeNyaNamn.add(nyckel);
+                    /* Dubblettkontroll mot rollpersonen: samma grupp och samma namn. */
+                    const befintlig = hittaEmbeddedItemPaNamn(
+                        actor,
+                        namn,
+                        (item) => item.type === "Färdighet" && (item.system?.grupp ?? "").toString() === itemGrupp
+                    );
+                    if (befintlig) {
+                        /* Finns redan: inget nytt item, radens värden läggs på det befintliga. */
+                        finnsRedanNamn.push(namn);
+                        updates.push({ _id: befintlig.id, system: beraknaRadSystem(fardighetsGruppKey, row) });
+                        continue;
+                    }
+                    const itemData =
+                        fardighetsGruppKey === "mystik"
+                            ? buildWizardMystikFardighetItemData(namn)
+                            : buildWizardOvrigFardighetItemData(fardighetsGruppKey, namn);
+                    if (!itemData) continue;
+                    itemData.system = foundry.utils.mergeObject(
+                        itemData.system,
+                        beraknaRadSystem(fardighetsGruppKey, row),
+                        { inplace: false, recursive: true }
+                    );
+                    nyaFardighetItems.push(itemData);
+                    continue;
+                }
                 if (!itemId) continue;
                 const itemDoc = actor.items.get(itemId);
                 if (!itemDoc || !wizardFardighetItemMatchesWizardKey(fardighetsGruppKey, itemDoc)) continue;
-                if (WIZARD_OVRIGA_ENHET_KEYS.includes(fardighetsGruppKey)) {
-                    const poang = clampWizardFardighetPoangValue(row.poang, false);
-                    const combinedFv = Math.min(CCW_FARDIGHET_ENHETER_MAX, poang);
-                    const t6Pool = fardighetsvardeToTvardeBonus(combinedFv);
-                    const instPrev = foundry.utils.duplicate(itemDoc.system?.installningar ?? {});
-                    const installningar = foundry.utils.mergeObject(
-                        instPrev,
-                        { talang: false, inkompetent: false, blockering: false },
-                        { inplace: false, recursive: true }
-                    );
-                    updates.push({
-                        _id: itemId,
-                        system: {
-                            varde: {
-                                tvarde: t6Pool.tvarde,
-                                bonus: t6Pool.bonus
-                            },
-                            installningar
-                        }
-                    });
-                    continue;
-                }
-                const inkompetent = !!row.inkompetent;
-                const blockering = !!row.blockering;
-                const grundvarde = clampWizardFardighetGrundvardeForInkompetentValue(row.grundvarde, inkompetent);
-                const poang = clampWizardFardighetPoangValueForRow(row.poang, inkompetent, blockering, grundvarde);
-                const maxFardighetsvarde = inkompetent ? 1 : CCW_FARDIGHET_ENHETER_MAX;
-                const combinedFv = Math.min(maxFardighetsvarde, grundvarde + poang);
-                const t6Pool = fardighetsvardeToTvardeBonus(combinedFv);
-                /** @type {Record<string, unknown>} */
-                const systemUpdate = {
-                    varde: {
-                        tvarde: t6Pool.tvarde,
-                        bonus: t6Pool.bonus
-                    },
-                    installningar: {
-                        talang: !!row.talang,
-                        inkompetent,
-                        blockering
-                    }
-                };
+                if (fardighetsGruppKey === VISDOM_FARDIGHET_GRUPP) hanteradeKunskapIds.add(itemId);
                 updates.push({
                     _id: itemId,
-                    system: systemUpdate
+                    system: beraknaRadSystem(fardighetsGruppKey, row)
+                });
+            }
+        }
+        if (nyaFardighetItems.length) await actor.createEmbeddedDocuments("Item", nyaFardighetItems);
+        /* Visdom 4 (samtliga Inkompetenta) / 18+ (samtliga grundvärde 1): även kunskapsfärdigheter utan rad. */
+        const visdomFlaggorUtanRad = getKunskapRadVisdomFlaggor({}, visdomEffekter);
+        if (visdomFlaggorUtanRad.visdomInkompetent || visdomFlaggorUtanRad.visdomGv1) {
+            for (const itemDoc of actor.items) {
+                if (itemDoc.type !== "Färdighet") continue;
+                if ((itemDoc.system?.grupp ?? "").toString() !== VISDOM_FARDIGHET_GRUPP) continue;
+                if (hanteradeKunskapIds.has(itemDoc.id)) continue;
+                const instPrev = itemDoc.system?.installningar ?? {};
+                const radStatus = resolveWizardFardighetRadStatus({
+                    talang: instPrev.talang === true,
+                    inkompetent: instPrev.inkompetent === true,
+                    blockering: instPrev.blockering === true,
+                    ...visdomFlaggorUtanRad,
+                    grundvardeRaw: tvardeBonusToFardighetsvarde(itemDoc.system?.varde?.tvarde, itemDoc.system?.varde?.bonus)
+                });
+                const t6Pool = fardighetsvardeToTvardeBonus(
+                    Math.min(radStatus.maxFardighetsvarde, radStatus.grundvardeEffektivt)
+                );
+                updates.push({
+                    _id: itemDoc.id,
+                    system: {
+                        varde: { tvarde: t6Pool.tvarde, bonus: t6Pool.bonus },
+                        installningar: {
+                            talang: radStatus.talang,
+                            inkompetent: radStatus.inkompetent,
+                            blockering: radStatus.blockering
+                        }
+                    }
                 });
             }
         }
@@ -379,6 +488,78 @@ export async function applyCharacterCreationFinish(actor, wizardData) {
         }
         /** @type {object[]} */
         const sprakItemsToCreate = [];
+        /** @type {Set<string>} */
+        const sprakUuidsToCreate = new Set();
+        /** @type {Set<string>} Normaliserade namn på språk som ska skapas i den här körningen. */
+        const sprakNamnToCreate = new Set();
+        /**
+         * Finns språket redan? Källans uuid (flagga) i första hand, annars samma namn.
+         * @param {string} uuid
+         * @param {string} [namn]
+         */
+        const sprakFinnsRedan = (uuid, namn = "") => {
+            if (sprakUuidsToCreate.has(uuid)) return true;
+            const finnsViaUuid = actor.items.some((it) =>
+                it.type === "Språk" &&
+                (it.getFlag(EON_CCW_FLAG_SCOPE, CCW_EGENSKAP_SOURCE_UUID_FLAG) ?? "").toString().trim() === uuid
+            );
+            if (finnsViaUuid) return true;
+            const namnNorm = normaliseraItemNamnForJamforelse(namn);
+            if (!namnNorm) return false;
+            if (sprakNamnToCreate.has(namnNorm)) return true;
+            return !!hittaEmbeddedItemPaNamn(actor, namn, (it) => it.type === "Språk");
+        };
+        /** @param {string} uuid @param {Item} src */
+        const markeraSprakSomSkapat = (uuid, src) => {
+            sprakUuidsToCreate.add(uuid);
+            const namnNorm = normaliseraItemNamnForJamforelse(src?.name);
+            if (namnNorm) sprakNamnToCreate.add(namnNorm);
+        };
+        /**
+         * Item-data för ett Språk ur sprak5-kompendiet, likadant för folkslagets startspråk och användarvalda språk.
+         * @param {Item} src
+         * @param {string} uuid
+         * @param {boolean} kanskriva
+         * @param {boolean} folkslagManaged
+         */
+        const buildSprakItemData = (src, uuid, kanskriva, folkslagManaged) => {
+            const fardighetsvarde = defaultWizardFardighetGrundFardighetsvarde(src, "sprak", false);
+            const t6Pool = fardighetsvardeToTvardeBonus(fardighetsvarde);
+            const itemData = foundry.utils.duplicate(src.toObject());
+            delete itemData._id;
+            itemData.system = itemData.system ?? {};
+            itemData.system.varde = {
+                tvarde: t6Pool.tvarde,
+                bonus: t6Pool.bonus,
+                bonuslista: []
+            };
+            itemData.system.kanskriva = kanskriva;
+            const ccwFlags = { [CCW_EGENSKAP_SOURCE_UUID_FLAG]: uuid };
+            if (folkslagManaged) ccwFlags[CCW_FOLKSLAG_MANAGED_FLAG] = true;
+            itemData.flags = foundry.utils.mergeObject(itemData.flags ?? {}, {
+                [EON_CCW_FLAG_SCOPE]: ccwFlags
+            });
+            return itemData;
+        };
+
+        /* Folkslagets startspråk: skapas här vid Slutför, inte när folkslaget väljs i guiden. */
+        const startSprakKanskrivaMap = mergedDraft.startSprakKanskriva ?? {};
+        const startSprakRader = await resolveStartsprakRows(
+            mergedDraft.folkslag,
+            mergedDraft.kulturfolkslag,
+            !!mergedDraft.harKulturfolkslag
+        );
+        for (const startRad of startSprakRader) {
+            const uuid = (startRad.uuid ?? "").toString().trim();
+            if (!uuid) continue;
+            const src = sprakDocs.find((doc) => doc.uuid === uuid);
+            if (!src || sprakFinnsRedan(uuid, src.name)) continue;
+            const harSkriftsprak = !!(src.system?.skriftsprak ?? "").toString().trim();
+            const kanskriva = harSkriftsprak && startSprakKanskrivaMap[uuid.replaceAll(".", "~")] === true;
+            markeraSprakSomSkapat(uuid, src);
+            sprakItemsToCreate.push(buildSprakItemData(src, uuid, kanskriva, true));
+        }
+
         for (const row of sprakFordelning) {
             let uuid = (row.compendiumUuid ?? "").toString().trim();
             /* Bakåtkompatibilitet: äldre data kan ha itemId istf. compendiumUuid. */
@@ -395,35 +576,20 @@ export async function applyCharacterCreationFinish(actor, wizardData) {
                 }
             }
             if (!uuid) continue;
-            /* Hoppa över om det redan finns ett embedded Språk med detta source-uuid (legacy/omslutför). */
-            const alreadyExists = actor.items.some((it) =>
-                it.type === "Språk" &&
-                (it.getFlag(EON_CCW_FLAG_SCOPE, CCW_EGENSKAP_SOURCE_UUID_FLAG) ?? "").toString().trim() === uuid
-            );
-            if (alreadyExists) continue;
             const src = sprakDocs.find((doc) => doc.uuid === uuid);
             if (!src) continue;
-            const fardighetsvarde = defaultWizardFardighetGrundFardighetsvarde(src, "sprak", false);
-            const t6Pool = fardighetsvardeToTvardeBonus(fardighetsvarde);
-            const itemData = foundry.utils.duplicate(src.toObject());
-            delete itemData._id;
-            itemData.system = itemData.system ?? {};
-            itemData.system.varde = {
-                tvarde: t6Pool.tvarde,
-                bonus: t6Pool.bonus,
-                bonuslista: []
-            };
-            itemData.system.kanskriva = row.kanskriva === true;
-            itemData.flags = foundry.utils.mergeObject(itemData.flags ?? {}, {
-                [EON_CCW_FLAG_SCOPE]: {
-                    [CCW_EGENSKAP_SOURCE_UUID_FLAG]: uuid
-                }
-            });
-            sprakItemsToCreate.push(itemData);
+            /* Hoppa över om språket redan finns (source-uuid eller samma namn), t.ex. legacy/omslutför eller manuellt tillagt. */
+            if (sprakFinnsRedan(uuid, src.name)) {
+                finnsRedanNamn.push(src.name);
+                continue;
+            }
+            markeraSprakSomSkapat(uuid, src);
+            sprakItemsToCreate.push(buildSprakItemData(src, uuid, row.kanskriva === true, false));
         }
         if (sprakItemsToCreate.length) await actor.createEmbeddedDocuments("Item", sprakItemsToCreate);
 
-        /* Uppdatera folkslags-startspråkens kanskriva på redan inbäddade Språk-items. */
+        /* Bakåtkompatibilitet: guider påbörjade före ändringen kan redan ha inbäddade startspråk.
+           Uppdatera deras kanskriva. */
         const startSprakKanskriva = mergedDraft.startSprakKanskriva ?? {};
         const startSprakUpdates = [];
         for (const [encodedUuid, kanskriva] of Object.entries(startSprakKanskriva)) {
@@ -463,4 +629,10 @@ export async function applyCharacterCreationFinish(actor, wizardData) {
 
     await actor.unsetFlag(EON_CCW_FLAG_SCOPE, "wizardData");
     await actor.unsetFlag(EON_CCW_FLAG_SCOPE, "wizardActiveTab");
+
+    if (finnsRedanNamn.length) {
+        ui.notifications?.info?.(
+            game.i18n.format("eon.wizard.finnsRedanEjTillagd", { lista: [...new Set(finnsRedanNamn)].join(", ") })
+        );
+    }
 }

@@ -377,7 +377,6 @@ export async function patchWorld(systemVersion, installedVersion, config) {
                 await updateCompendium(pack, config, systemVersion);
             } catch(err) {
                 console.error(err);
-                isError = true;
             }
         }
 
@@ -457,6 +456,36 @@ export async function DoNotice(systemVersion, installedVersion, isDemo = false) 
             <h4>Tillstånd (Eon 5)</h4>
             <p>Lagt till en ny typ av skador - Tillstånd. Dessa är till för att hantera de tillstånd som kan uppstå i stridmodulen och som påverkar rollformuläret. De finns i Eon 5 kompendiumet under Efterverkningar -> Tillstånd. Fler kommer läggas till allt eftersom.</p>
         `;
+    }
+
+    if (await CompareVersion(installedVersion, '5.5.7', isDemo)) {
+        // Release-texter för 5.5.7 läggs här
+    }
+
+    if (await CompareVersion(installedVersion, '5.5.6', isDemo)) {
+        partMessage += `
+            <h4>Talang i övriga färdigheter (Eon 5)</h4>
+            <p>Talang kan nu sättas på expertiser, hantverk och kännetecken, och Inkompetent och Blockering på alla övriga färdigheter, både i karaktärsskapandet och på färdighetens eget blad. Förmågor kan inte ha Talang.</p>
+            <h4>Visdom i hjälpformuläret (Eon 5)</h4>
+            <p>Fliken Färdigheter i hjälpformuläret visar nu vad rollpersonens Visdom ger: Inkompetenser, grundvärde 1 och extra kunskaps- och expertisenheter. Inkompetenser och grundvärde 1 kryssas i på kunskapsfärdigheterna.</p>
+            <p>Obs: Slutför stoppas om för många eller för få Inkompetenser eller grundvärde 1 från Visdom är valda.</p>
+            <p>Rollformuläret visar nu också vad ny kunskap kostar i erfarenhet, utifrån rollpersonens Visdom.</p>
+            <h4>Hjälpformuläret: färdigheter läggs till vid Slutför (Eon 5)</h4>
+            <p>Nya övriga färdigheter och mystikfärdigheter läggs nu till på rollformuläret först när man klickar på Slutför, precis som språk. Färdigheter och språk som redan finns på rollpersonen läggs inte till igen; en notis visar vilka.</p>
+            <p>Folkslagets startspråk läggs nu också till först vid Slutför, i stället för direkt när folkslaget väljs.</p>
+            <h4>Karaktärsdrag i hjälpformuläret (Eon 5)</h4>
+            <p>Karaktärsdrag kan nu markeras som Låst, Svaghet, Tvivel och Störning redan i hjälpformuläret. Markeringarna följer med till rollformuläret.</p>
+            <h4>Tärningsbrickan kan stängas av (Eon 4/Eon 5)</h4>
+            <p>Tärningsbrickan i chatten kan nu stängas av i systeminställningarna under Grafik. Inställningen gäller hela världen och är på som standard. Slag från rollformulären påverkas inte.</p>
+            <h4>Foundrys vanliga chatt (Eon 4/Eon 5)</h4>
+            <p>Eons utseende i chatten kan nu stängas av i systeminställningarna under Grafik, så att Foundrys vanliga chatt visas i stället. Inställningen gäller hela världen och är på som standard. Eons tärningskort följer då också Foundrys stil.</p>
+            <h4>Typsnitt under Grafik (Eon 4/Eon 5)</h4>
+            <p>Inställningarna Textfont och Rubrikfont har flyttats till Grafik i systeminställningarna. Tidigare val behålls. Grafik och tärningsbrickan är nu också översatta till engelska.</p>
+            <h4>Engelsk översättning (Eon 4/Eon 5)</h4>
+            <p>Texter som fortfarande visades på svenska med engelska som språk är nu översatta, bland annat inställningar, stridsspåraren, kroppsdelar och meddelanden.</p>
+            <h4>Talang och Inkompetens (Eon 5)</h4>
+            <p>Har en färdighet både Talang och Inkompetens i hjälpformuläret tar de nu ut varandra.</p>
+         `;
     }
 
     if (await CompareVersion(installedVersion, '5.5.5', isDemo)) {

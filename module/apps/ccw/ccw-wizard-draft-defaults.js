@@ -38,9 +38,18 @@ function emptyKontaktRad() {
     return { namn: "", anteckning: "" };
 }
 
-/** Tom rad för flik 11 (namn + nivåtexter); rad 0 = primärt (övers), övriga sekundära. */
+/** Tom rad för flik 11 (namn, nivåtexter och markeringar); rad 0 = primärt (övers), övriga sekundära. */
 export function emptyKaraktarsdragRow() {
-    return { namn: "", niva1: "", niva2: "", niva3: "" };
+    return {
+        namn: "",
+        niva1: "",
+        niva2: "",
+        niva3: "",
+        last: false,
+        svaghet: false,
+        tvivel: false,
+        storning: false
+    };
 }
 
 function emptyMysteriumRow() {
@@ -115,6 +124,8 @@ export function defaultWizardData() {
         arketypUtrustning,
         handelseResultat: [emptyHandelseResultRow()],
         fardighetFordelning,
+        /** Flik 9: förbrukade extra enheter från Visdom (Kvar = Visdom ger − förbrukat). */
+        visdomEnheter: { kunskap: "0", expertiser: "0" },
         egenskaper: Array.from({ length: 6 }, () => ({ ...emptyEgenskapRow() })),
         /** Flik 10: ytterligare språk (compendiumUuid, embedded items skapas vid Slutför) */
         sprakFordelning: [],

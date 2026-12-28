@@ -16,7 +16,6 @@ import {
     wizardHarleddTotaltDisplayText,
     emptyHandelseResultRow,
     emptyFardighetFordelningRow,
-    clampWizardFardighetPoangValue,
     clampWizardFardighetGrundvardeForInkompetentValue,
     clampWizardFardighetPoangValueForRow,
     getWizardFardighetPoangCapForRow,
@@ -25,8 +24,6 @@ import {
     formatWizardFardighetRowSlutligT6,
     ENHETER_FARDIGHET_GRUPP_KEYS,
     WIZARD_OVRIGA_ENHET_KEYS,
-    createWizardOvrigFardighetItem,
-    createWizardMystikFardighetItem,
     HARLEDDA_KEYS,
     ENHETER_KEYS,
     clampWizardFieldToNonNegativeIntStr,
@@ -47,6 +44,8 @@ import {
     partitionFolkslagEgenskaper
 } from "./folkslag-wizard-helper.js";
 import { buildCharacterCreationWizardContext } from "./ccw/ccw-wizard-context.js";
+import { resolveWizardFardighetRadStatus, clampWizardFardighetPoangToCap } from "./ccw/ccw-fardighet-rules.js";
+import { validateVisdomForFinish, raknaKunskapsfardigheter } from "./ccw/ccw-visdom-rules.js";
 
 /**
  * Karaktärsskapande-wizard (UI): ApplicationV2 + formulär/DOM. Domänlogik ligger i `character-creation-helper.js` / `./ccw/*`.
@@ -501,14 +500,10 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
             const fardighetFordelning = { ...(merged.fardighetFordelning ?? {}) };
             const rows = Array.isArray(fardighetFordelning[grupp]) ? [...fardighetFordelning[grupp]] : [];
             if (WIZARD_OVRIGA_ENHET_KEYS.includes(grupp)) {
-                const itemId = await createWizardOvrigFardighetItem(this.actor, grupp);
-                if (!itemId) {
-                    ui.notifications?.error?.(game.i18n.localize("eon.messages.typSaknarFunktion"));
-                    return;
-                }
+                /* Itemet skapas först vid Slutför (som språk), inte här. */
                 rows.push({
                     ...emptyFardighetFordelningRow(),
-                    itemId,
+                    namn: "",
                     grundvarde: "0",
                     poang: "0",
                     [CCW_WIZARD_CREATED_FARDIGHET_ROW]: true
@@ -524,7 +519,8 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
     }
 
     /**
-     * Skapa inbäddad mystikfärdighet (`system.grupp === "mystik"`, GV 0) med redigerbart namn.
+     * Lägg till rad för ny mystikfärdighet (`system.grupp === "mystik"`, GV 0) med redigerbart namn.
+     * Itemet skapas först vid Slutför (som språk), inte här.
      * @returns {Promise<void>}
      */
     static #onFardighetCreateMystik(event, target) {
@@ -535,14 +531,9 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
             const merged = getMergedWizardData(this.actor);
             const fardighetFordelning = { ...(merged.fardighetFordelning ?? {}) };
             const rows = Array.isArray(fardighetFordelning.mystik) ? [...fardighetFordelning.mystik] : [];
-            const itemId = await createWizardMystikFardighetItem(this.actor);
-            if (!itemId) {
-                ui.notifications?.error?.(game.i18n.localize("eon.messages.typSaknarFunktion"));
-                return;
-            }
             rows.push({
                 ...emptyFardighetFordelningRow(),
-                itemId,
+                namn: "",
                 grundvarde: "0",
                 poang: "0",
                 [CCW_WIZARD_CREATED_FARDIGHET_ROW]: true
@@ -567,6 +558,7 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
             const rows = Array.isArray(fardighetFordelning[grupp]) ? [...fardighetFordelning[grupp]] : [];
             if (idx >= rows.length) return;
             const removed = rows[idx];
+            /* Bakåtkompatibilitet: utkast från före ändringen kan ha ett redan inbäddat item för raden. */
             if (
                 (grupp === "mystik" || WIZARD_OVRIGA_ENHET_KEYS.includes(grupp)) &&
                 removed?.[CCW_WIZARD_CREATED_FARDIGHET_ROW] === true
@@ -1015,6 +1007,19 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
         ) {
             next = Math.max(0, next);
         }
+        if (/^ccw_visdom_e_/.test(input.name)) {
+            /* Utsatt av Visdoms extra enheter: 0…Ger. Är Utsatt redan över Ger (Visdom sänkt) går det bara att stega nedåt. */
+            const ger = parseInt(input.dataset.ccwVisdomGer ?? "0", 10) || 0;
+            if (delta < 0) next = Math.max(0, next);
+            else next = Math.min(next, Math.max(base, ger));
+            input.value = String(next);
+            void (async () => {
+                await this._saveFormToFlags();
+                this._ccwSkipFocusRestoreOnce = true;
+                await this.render(true);
+            })();
+            return undefined;
+        }
         input.value = String(next);
         syncPairedWizardField(root, input.name, input.value);
         if (/^ccw_(?:ov|tf)_e_/.test(input.name)) {
@@ -1061,6 +1066,30 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
     }
 
     /**
+     * Effektiv status för en färdighetsrad läst från DOM (ej övriga typer eller språk).
+     * Visdom-effekter (Inkompetens / grundvärde 1) läses från `data-ccw-visdom-*` på grundvärdesfältet,
+     * som sätts vid render; ändring av Visdom-kryssrutor renderar om.
+     * @param {HTMLElement} root
+     * @param {string} gKey
+     * @param {number} idx
+     */
+    static readFardighetRadStatusFromDom(root, gKey, idx) {
+        const checked = (suffix) => {
+            const el = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_${suffix}"]`);
+            return el instanceof HTMLInputElement && el.type === "checkbox" && el.checked;
+        };
+        const gvEl = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_grundvarde"]`);
+        return resolveWizardFardighetRadStatus({
+            talang: checked("talang"),
+            inkompetent: checked("inkompetent"),
+            blockering: checked("blockering"),
+            visdomInkompetent: gvEl instanceof HTMLInputElement && gvEl.dataset.ccwVisdomInk === "1",
+            visdomGv1: gvEl instanceof HTMLInputElement && gvEl.dataset.ccwVisdomGv1 === "1",
+            grundvardeRaw: gvEl instanceof HTMLInputElement ? gvEl.value : "0"
+        });
+    }
+
+    /**
      * Inkompetens: grundvärde+enheter högst 1 (färdighetsvärde). Blockering: inga enheter (fält inaktiverat, värde 0).
      * @param {HTMLElement|null} root
      * @param {string} gKey
@@ -1068,42 +1097,21 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
      */
     static syncFardighetRowDomControls(root, gKey, idx) {
         if (!root || !Number.isFinite(idx)) return;
-        if (WIZARD_OVRIGA_ENHET_KEYS.includes(gKey)) {
-            const gvEl = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_grundvarde"]`);
-            if (gvEl instanceof HTMLInputElement) gvEl.value = "0";
-            const poangEl = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_poang"]`);
-            if (poangEl instanceof HTMLInputElement) {
-                poangEl.disabled = false;
-                poangEl.max = "8";
-                const pc = clampWizardFardighetPoangValue(poangEl.value, false);
-                if (poangEl.value !== "" && String(pc) !== poangEl.value) poangEl.value = String(pc);
-            }
-            CharacterCreationWizard.updateFardighetSlutligT6Display(root, gKey, idx);
-            return;
-        }
-        const inkEl = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_inkompetent"]`);
-        const blockEl = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_blockering"]`);
+        /* Övriga typer har dolt grundvärde 0 men följer annars samma tak (Inkompetent/Blockering) som vanliga rader. */
         const gvEl = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_grundvarde"]`);
         const poangEl = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_poang"]`);
-        const inkompetent = inkEl instanceof HTMLInputElement && inkEl.type === "checkbox" && inkEl.checked;
-        const blockering = blockEl instanceof HTMLInputElement && blockEl.type === "checkbox" && blockEl.checked;
+        const radStatus = CharacterCreationWizard.readFardighetRadStatusFromDom(root, gKey, idx);
         if (gvEl instanceof HTMLInputElement) {
-            gvEl.max = String(inkompetent ? 1 : 8);
-            const grundvardeClamped = clampWizardFardighetGrundvardeForInkompetentValue(gvEl.value, inkompetent);
-            if (gvEl.value !== "" && String(grundvardeClamped) !== gvEl.value) gvEl.value = String(grundvardeClamped);
+            gvEl.max = String(radStatus.inkompetent ? 1 : 8);
+            if (gvEl.value !== "" && String(radStatus.grundvardeBas) !== gvEl.value) gvEl.value = String(radStatus.grundvardeBas);
         }
-        const grundvarde =
-            gvEl instanceof HTMLInputElement
-                ? clampWizardFardighetGrundvardeForInkompetentValue(gvEl.value, inkompetent)
-                : 0;
         if (poangEl instanceof HTMLInputElement) {
-            poangEl.disabled = blockering;
-            const poangCap = getWizardFardighetPoangCapForRow(inkompetent, blockering, grundvarde);
-            poangEl.max = String(poangCap);
-            if (blockering) {
+            poangEl.disabled = radStatus.blockering;
+            poangEl.max = String(radStatus.poangCap);
+            if (radStatus.blockering) {
                 poangEl.value = "0";
             } else {
-                const poangClamped = clampWizardFardighetPoangValueForRow(poangEl.value, inkompetent, blockering, grundvarde);
+                const poangClamped = clampWizardFardighetPoangToCap(poangEl.value, radStatus.poangCap);
                 if (poangEl.value !== "" && String(poangClamped) !== poangEl.value) poangEl.value = String(poangClamped);
             }
         }
@@ -1126,17 +1134,25 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
         if (!(cell instanceof HTMLElement)) return;
         const gvEl = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_grundvarde"]`);
         const pEl = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_poang"]`);
-        const inkEl = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_inkompetent"]`);
-        const blockEl = root.querySelector(`[name="ccw_tf_${gKey}_rf_${idx}_blockering"]`);
-        const grundvarde = gvEl instanceof HTMLInputElement ? gvEl.value : "0";
         const poang = pEl instanceof HTMLInputElement ? pEl.value : "0";
         const ovrig = WIZARD_OVRIGA_ENHET_KEYS.includes(gKey);
         const isSprak = gKey === "sprak";
-        cell.textContent = formatWizardFardighetRowSlutligT6(grundvarde, poang, {
+        if (isSprak) {
+            const grundvarde = gvEl instanceof HTMLInputElement ? gvEl.value : "0";
+            cell.textContent = formatWizardFardighetRowSlutligT6(grundvarde, poang, {
+                ovrigWizardTyp: false,
+                sprak: true,
+                inkompetent: false,
+                blockering: false
+            });
+            return;
+        }
+        const radStatus = CharacterCreationWizard.readFardighetRadStatusFromDom(root, gKey, idx);
+        cell.textContent = formatWizardFardighetRowSlutligT6(String(radStatus.grundvardeEffektivt), poang, {
             ovrigWizardTyp: ovrig,
-            sprak: isSprak,
-            inkompetent: ovrig || isSprak ? false : inkEl instanceof HTMLInputElement && inkEl.checked,
-            blockering: ovrig || isSprak ? false : blockEl instanceof HTMLInputElement && blockEl.checked
+            sprak: false,
+            inkompetent: radStatus.inkompetent,
+            blockering: radStatus.blockering
         });
     }
 
@@ -1549,6 +1565,14 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
                 ui.notifications?.warn?.(folkCheck.message ?? "");
                 return;
             }
+            const visdomCheck = validateVisdomForFinish(wizardDraft, {
+                antalKunskapsfardigheter: raknaKunskapsfardigheter(this.actor)
+            });
+            if (!visdomCheck.ok) {
+                ui.notifications?.warn?.(visdomCheck.message ?? "");
+                return;
+            }
+            for (const visdomVarning of visdomCheck.varningar) ui.notifications?.info?.(visdomVarning);
             try {
                 await applyCharacterCreationFinish(this.actor, wizardDraft);
                 await this.close({ animate: false });
@@ -2107,19 +2131,13 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
             const rootNow = this._rootEl();
             const pm = targetElement.name.match(/^ccw_tf_(.+)_rf_(\d+)_poang$/);
             if (!rootNow || !pm) return;
-            const inkEl = rootNow.querySelector(`[name="ccw_tf_${pm[1]}_rf_${pm[2]}_inkompetent"]`);
-            const blockEl = rootNow.querySelector(`[name="ccw_tf_${pm[1]}_rf_${pm[2]}_blockering"]`);
-            const inkompetent = inkEl instanceof HTMLInputElement && inkEl.checked;
-            const blockering = blockEl instanceof HTMLInputElement && blockEl.checked;
-            const gvEl = rootNow.querySelector(`[name="ccw_tf_${pm[1]}_rf_${pm[2]}_grundvarde"]`);
-            const grundvardeRaw = gvEl instanceof HTMLInputElement ? gvEl.value : "0";
-            targetElement.max = String(getWizardFardighetPoangCapForRow(inkompetent, blockering, grundvardeRaw));
-            const poangClamped = clampWizardFardighetPoangValueForRow(
-                targetElement.value,
-                inkompetent,
-                blockering,
-                grundvardeRaw
-            );
+            if (WIZARD_OVRIGA_ENHET_KEYS.includes(pm[1])) {
+                CharacterCreationWizard.syncFardighetRowDomControls(rootNow, pm[1], parseInt(pm[2], 10));
+                return;
+            }
+            const radStatus = CharacterCreationWizard.readFardighetRadStatusFromDom(rootNow, pm[1], parseInt(pm[2], 10));
+            targetElement.max = String(radStatus.poangCap);
+            const poangClamped = clampWizardFardighetPoangToCap(targetElement.value, radStatus.poangCap);
             if (targetElement.value !== "" && String(poangClamped) !== targetElement.value) {
                 targetElement.value = String(poangClamped);
             }
@@ -2130,13 +2148,6 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
             const rootNow = this._rootEl();
             const gm = targetElement.name.match(/^ccw_tf_(.+)_rf_(\d+)_grundvarde$/);
             if (!rootNow || !gm) return;
-            const inkElG = rootNow.querySelector(`[name="ccw_tf_${gm[1]}_rf_${gm[2]}_inkompetent"]`);
-            const inkompetent = inkElG instanceof HTMLInputElement && inkElG.checked;
-            const grundvardeClamped = clampWizardFardighetGrundvardeForInkompetentValue(targetElement.value, inkompetent);
-            targetElement.max = String(inkompetent ? 1 : 8);
-            if (targetElement.value !== "" && String(grundvardeClamped) !== targetElement.value) {
-                targetElement.value = String(grundvardeClamped);
-            }
             CharacterCreationWizard.syncFardighetRowDomControls(rootNow, gm[1], parseInt(gm[2], 10));
             return;
         }
@@ -2200,11 +2211,7 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
                 const gvEl = root.querySelector(`[name="ccw_tf_${grupp}_rf_${rowIndex}_grundvarde"]`);
                 const selected = targetElement.selectedOptions[0];
                 const grundRaw = (selected?.dataset?.ccwGrundvarde ?? "0").toString();
-                if (gvEl instanceof HTMLInputElement) {
-                    const inkompetentEl = root.querySelector(`[name="ccw_tf_${grupp}_rf_${rowIndex}_inkompetent"]`);
-                    const inkompetent = inkompetentEl instanceof HTMLInputElement && inkompetentEl.checked;
-                    gvEl.value = String(clampWizardFardighetGrundvardeForInkompetentValue(grundRaw, inkompetent));
-                }
+                if (gvEl instanceof HTMLInputElement) gvEl.value = grundRaw;
                 CharacterCreationWizard.syncFardighetRowDomControls(root, grupp, rowIndex);
             }
             this.#ccwSnapshotScrollForPendingRender();
@@ -2216,10 +2223,61 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
             return;
         }
 
-        // Färdighetsrader: håll beroendefält i synk.
+        // Färdighetsrader: Talang/Inkompetens/Visdom påverkar badges, Visdom-räknare och varningar → rendera om.
+        if (
+            targetElement instanceof HTMLInputElement &&
+            targetElement.type === "checkbox" &&
+            /^ccw_tf_.+_rf_\d+_(?:talang|inkompetent|visdomInk|visdomGv1)$/.test(fieldName)
+        ) {
+            const radMatch = fieldName.match(/^ccw_tf_(.+)_rf_(\d+)_(talang|inkompetent|visdomInk|visdomGv1)$/);
+            if (root && radMatch) {
+                /* Enheter över nytt tak tas bort från raden; enligt reglerna blir de Valfria enheter (spelaren bokför). */
+                const poangEl = root.querySelector(`[name="ccw_tf_${radMatch[1]}_rf_${radMatch[2]}_poang"]`);
+                const gvEl = root.querySelector(`[name="ccw_tf_${radMatch[1]}_rf_${radMatch[2]}_grundvarde"]`);
+                const checked = (suffix) => {
+                    if (suffix === radMatch[3]) return targetElement.checked;
+                    const el = root.querySelector(`[name="ccw_tf_${radMatch[1]}_rf_${radMatch[2]}_${suffix}"]`);
+                    return el instanceof HTMLInputElement && el.type === "checkbox" && el.checked;
+                };
+                const visdomFlagga = (suffix, dataKey) =>
+                    radMatch[3] === suffix
+                        ? targetElement.checked
+                        : gvEl instanceof HTMLInputElement && gvEl.dataset[dataKey] === "1";
+                const nyStatus = resolveWizardFardighetRadStatus({
+                    talang: checked("talang"),
+                    inkompetent: checked("inkompetent"),
+                    blockering: checked("blockering"),
+                    visdomInkompetent: visdomFlagga("visdomInk", "ccwVisdomInk"),
+                    visdomGv1: visdomFlagga("visdomGv1", "ccwVisdomGv1"),
+                    grundvardeRaw: gvEl instanceof HTMLInputElement ? gvEl.value : "0"
+                });
+                const poangFore = poangEl instanceof HTMLInputElement ? parseInt(poangEl.value, 10) || 0 : 0;
+                const overskott = poangFore - nyStatus.poangCap;
+                if (overskott > 0) {
+                    ui.notifications?.info?.(game.i18n.format("eon.wizard.fardighetEnheterOverMax", { antal: overskott }));
+                }
+                if (poangEl instanceof HTMLInputElement && overskott > 0) poangEl.value = String(nyStatus.poangCap);
+                if (gvEl instanceof HTMLInputElement && nyStatus.inkompetent) gvEl.value = String(nyStatus.grundvardeBas);
+            }
+            this.#ccwSnapshotScrollForPendingRender();
+            void (async () => {
+                await this._saveFormToFlags();
+                this._ccwSkipFocusRestoreOnce = true;
+                await this.render(true);
+            })();
+            return;
+        }
         if (targetElement instanceof HTMLInputElement && targetElement.type === "checkbox") {
-            syncFardighetRowFromName(/^ccw_tf_(.+)_rf_(\d+)_inkompetent$/);
             syncFardighetRowFromName(/^ccw_tf_(.+)_rf_(\d+)_blockering$/);
+        }
+        // Visdom: Kvar för extra enheter → rendera om för status/varningar.
+        if (targetElement instanceof HTMLInputElement && /^ccw_visdom_e_/.test(fieldName)) {
+            void (async () => {
+                await this._saveFormToFlags();
+                this._ccwSkipFocusRestoreOnce = true;
+                await this.render(true);
+            })();
+            return;
         }
         if (targetElement instanceof HTMLInputElement && /^ccw_tf_.+_rf_\d+_poang$/.test(fieldName)) {
             syncFardighetRowFromName(/^ccw_tf_(.+)_rf_(\d+)_poang$/);
@@ -2229,12 +2287,6 @@ export class CharacterCreationWizard extends HandlebarsApplicationMixin(Applicat
             if (root && match) {
                 const grupp = match[1];
                 const rowIndex = parseInt(match[2], 10);
-                const inkompetentEl = root.querySelector(`[name="ccw_tf_${grupp}_rf_${rowIndex}_inkompetent"]`);
-                const inkompetent = inkompetentEl instanceof HTMLInputElement && inkompetentEl.checked;
-                const grundvardeClamped = clampWizardFardighetGrundvardeForInkompetentValue(targetElement.value, inkompetent);
-                if (targetElement.value !== "" && String(grundvardeClamped) !== targetElement.value) {
-                    targetElement.value = String(grundvardeClamped);
-                }
                 CharacterCreationWizard.syncFardighetRowDomControls(root, grupp, rowIndex);
             }
         }

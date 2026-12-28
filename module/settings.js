@@ -125,7 +125,8 @@ export const systemSettings = function() {
 		name: L("eon.settings.textfont"),
 		hint: L("eon.settings.textfontHint"),
 		scope: "world",
-		config: true,
+		config: false,
+		requiresReload: true,
 		default: "eon1",
 		type: String,
         choices: {
@@ -138,7 +139,8 @@ export const systemSettings = function() {
 		name: L("eon.settings.headlinefont"),
 		hint: L("eon.settings.headlinefontHint"),
 		scope: "world",
-		config: true,
+		config: false,
+		requiresReload: true,
 		default: "eon1",
 		type: String,
         choices: {

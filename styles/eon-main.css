@@ -2164,6 +2164,13 @@ input.skill-value {
 .floating-label-group .floating-label.text-label {
     top: -7px;
 }
+/* Eon 5 färdighetsflik: kostnad för ny kunskap (härledd ur Visdom) till höger i fältet för övrig erfarenhet. */
+.EON .floating-label-group .floating-label.kostnad-ny-kunskap-label {
+    left: auto;
+    right: 8px;
+    pointer-events: auto;
+    cursor: help;
+}
 /* .EON .item-property-area.floating-label-group .floating-label
 .EON .floating-label-group .floating-label.ritual-label,
 .EON .floating-label-group .floating-label.weaponroll-label,

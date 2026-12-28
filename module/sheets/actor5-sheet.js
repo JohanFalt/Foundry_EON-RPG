@@ -10,6 +10,7 @@ import { ensureRollperson5StartingItems } from "../apps/character-creation-helpe
 import { HANDELSE_SIDEBAR_SLAG_KEYS } from "../apps/ccw/ccw-constants-keys.js";
 import EffectHelper from "../effect-helper.js";
 import PafrestningHelper from "../pafrestning-helper.js";
+import { getVisdomEffekter } from "../visdom-helper.js";
 
 /** @type {Record<string, string>} */
 const HANDELSE_TABELL_I18N = {
@@ -400,6 +401,8 @@ export default class Eon5ActorSheet extends foundry.appv1.sheets.ActorSheet {
             HANDELSE_SIDEBAR_SLAG_KEYS.map((key) => [key, HANDELSE_TABELL_I18N[key]])
         );
         data.kretsCount = Array.isArray(this.actor.system.kretsar) ? this.actor.system.kretsar.length : 0;
+        /* Kostnad (Erf) för ny kunskap i spel, härledd ur aktuell Visdom (lagras inte). null om Visdom < 4. */
+        data.kostnadNyKunskap = getVisdomEffekter(this.actor.system?.harleddegenskaper?.visdom?.varde).kostnadNyKunskap;
 
         // sortering
         data.sheet = this;

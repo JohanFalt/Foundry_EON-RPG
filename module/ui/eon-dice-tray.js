@@ -10,30 +10,53 @@ const EON_DICE_TEMPLATES = {
     graphicsDialog: "systems/eon-rpg/templates/dice/dialog-settings.html",
 };
 
+/** Inställningar som visas i dialogen under menyn Grafik. */
+const GRAPHIC_SETTING_KEYS = ["diceColor", "diceTrayEnabled", "eonChatStyleEnabled", "textfont", "headlinefont"];
+
 let numberDices = 0;
 let diceType = "";
 let obRoll = true;
 
 function registerDiceGraphicSettings() {
     game.settings.register("eon-rpg", "diceColor", {
-        name: "Färg",
-        hint: "Vilken färg skall tärningarna ha?",
+        name: "eon.settings.tarningsfarg",
+        hint: "eon.settings.tarningsfargHint",
         scope: "world",
         config: false,
         default: "black-dice",
         type: String,
         choices: {
-            "black-dice": "Svarta",
-            "red-dice": "Röda",
-            "green-dice": "Gröna",
-            "blue-dice": "Blåa",
+            "black-dice": "eon.settings.tarningsfargSvart",
+            "red-dice": "eon.settings.tarningsfargRod",
+            "green-dice": "eon.settings.tarningsfargGron",
+            "blue-dice": "eon.settings.tarningsfargBla",
         },
     });
 
+    game.settings.register("eon-rpg", "diceTrayEnabled", {
+        name: "eon.settings.aktiveraTarningsbricka",
+        hint: "eon.settings.aktiveraTarningsbrickaHint",
+        scope: "world",
+        config: false,
+        default: true,
+        type: Boolean,
+        requiresReload: true,
+    });
+
+    game.settings.register("eon-rpg", "eonChatStyleEnabled", {
+        name: "eon.settings.aktiveraEonChattstil",
+        hint: "eon.settings.aktiveraEonChattstilHint",
+        scope: "world",
+        config: false,
+        default: true,
+        type: Boolean,
+        requiresReload: true,
+    });
+
     game.settings.registerMenu("eon-rpg", "graphicSettings", {
-        name: "Grafik",
-        hint: "Grafiska inställningar för tärningsvisning",
-        label: "Grafiska inställningar",
+        name: "eon.settings.grafik",
+        hint: "eon.settings.grafikHint",
+        label: "eon.settings.grafikinstallningarLabel",
         icon: "icon fa-solid fa-gear",
         type: DiceGraphicsDialog,
         restricted: true,
@@ -45,7 +68,7 @@ class DiceGraphicsDialog extends FormApplication {
         return foundry.utils.mergeObject(super.defaultOptions, {
             id: "eon-dice-graphics",
             classes: ["setting-dialog"],
-            title: "Grafikinställningar",
+            title: game.i18n.localize("eon.dialogs.grafikinstallningar"),
             template: EON_DICE_TEMPLATES.graphicsDialog,
         });
     }
@@ -62,8 +85,10 @@ class DiceGraphicsDialog extends FormApplication {
 
         if (hasPermission) {
             for (const s of game.settings.settings.values()) {
-                if (s.key === "diceColor") {
+                if (GRAPHIC_SETTING_KEYS.includes(s.key)) {
                     const setting = foundry.utils.duplicate(s);
+                    setting.name = game.i18n.localize(s.name);
+                    setting.hint = game.i18n.localize(s.hint ?? "");
                     setting.value = game.settings.get("eon-rpg", setting.key);
                     setting.type = s.type instanceof Function ? s.type.name : "String";
                     setting.scope = "eon-rpg";
@@ -93,7 +118,7 @@ class DiceGraphicsDialog extends FormApplication {
     _onClickSubmenu(event) {
         event.preventDefault();
         const menu = game.settings.menus.get(event.currentTarget.dataset.key);
-        if (!menu) return ui.notifications.error("No submenu found for the provided key");
+        if (!menu) return ui.notifications.error(game.i18n.localize("eon.messages.noSubmenuFound"));
         const app = new menu.type();
         return app.render(true);
     }
@@ -113,17 +138,24 @@ class DiceGraphicsDialog extends FormApplication {
     }
 
     async _updateObject(_, formData) {
+        let requiresReload = false;
         for (const [k, v] of Object.entries(foundry.utils.flattenObject(formData))) {
             const s = game.settings.settings.get(k);
             if (!s) continue;
             const current = game.settings.get("eon-rpg", s.key);
-            if (v !== current) await game.settings.set("eon-rpg", s.key, v);
+            if (v === current) continue;
+            await game.settings.set("eon-rpg", s.key, v);
+            requiresReload ||= Boolean(s.requiresReload);
+        }
+        if (requiresReload) {
+            await foundry.applications.settings.SettingsConfig.reloadConfirm({ world: true });
         }
     }
 }
 
 Hooks.once("init", async () => {
     registerDiceGraphicSettings();
+    document.body.classList.toggle("eon-plain-chat", !game.settings.get("eon-rpg", "eonChatStyleEnabled"));
 
     const dice = {
         d6: `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
@@ -180,6 +212,8 @@ Hooks.once("init", async () => {
 });
 
 Hooks.on("renderSidebar", (app, html) => {
+    if (!game.settings.get("eon-rpg", "diceTrayEnabled")) return;
+
     const formula_applier = {
         apply_layout: (el) => _dtApplyGenericLayout(el),
         load_dice: () => [_objLoadGenericDice()],
